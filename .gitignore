@@ -1,0 +1,13 @@
+**/target/
+*.class
+*.log
+.env
+.env.*
+!.env.example
+config/database.env
+.idea/
+*.iml
+.vscode/
+nbproject/private/
+.DS_Store
+
