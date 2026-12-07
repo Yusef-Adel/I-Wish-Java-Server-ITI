@@ -48,6 +48,17 @@ class ServerApplicationTest {
     }
 
     @Test
+    void readinessIsSafeWhenDatabaseIsNotConfigured() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getenv("IWISH_DB_USER") == null
+                || System.getenv("IWISH_DB_PASSWORD") == null);
+        var response = request("GET", "/api/ready");
+        assertEquals(503, response.statusCode());
+        assertTrue(response.body().contains("DATABASE_UNAVAILABLE"));
+        assertFalse(response.body().contains("IWISH_DB_PASSWORD"));
+        assertEquals(200, request("GET", "/api/health").statusCode());
+    }
+
+    @Test
     void handlesSeveralClients() {
         var requests = IntStream.range(0, 8).mapToObj(i -> client.sendAsync(
                 HttpRequest.newBuilder(base.resolve("/api/health")).timeout(Duration.ofSeconds(5)).build(),
