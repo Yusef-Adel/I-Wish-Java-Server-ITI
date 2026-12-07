@@ -29,7 +29,7 @@ Enter `http://SERVER_LAN_IP:9000` in those clients and allow the port through th
 java -jar target/iwish-server-0.1.0-SNAPSHOT.jar
 ```
 
-Keep `target/lib/` beside the JAR. Checks cover routing, methods, concurrent clients, and missing database configuration.
+Keep `target/lib/` beside the JAR. Checks cover routing/methods, concurrent clients, strict JSON/UTF-8/body limits, sanitized errors, and missing database configuration. Database integration checks are opt-in below.
 
 ## Feature structure
 
@@ -48,21 +48,40 @@ docs/HTTP_API.md
 
 HTTP controllers handle requests/responses; services own feature rules; repositories own MySQL queries. Classes sit directly in each feature package. The health feature needs no repository or database model because it performs no database operation. For Friends use `FriendsController.java`, `FriendsService.java`, `FriendsRepository.java`, and `Friend.java` as needed. See [feature guide](docs/FEATURE_STRUCTURE.md).
 
-## MySQL
+## MySQL foundation (F13)
 
-MySQL Connector/J is configured here only. Using an authorized MySQL account, create the initial database explicitly:
+Install the complete initial schema explicitly using an authorized MySQL 8.0.16+ administrator:
 
 ```bash
 mysql -u YOUR_ADMIN_USER -p < database/schema.sql
 ```
 
-Domain tables and database users remain to be agreed/created by the team. Set `IWISH_DB_USER`, `IWISH_DB_PASSWORD`, and optionally `IWISH_DB_URL` in the server process environment when implementing database features. The URL defaults to `jdbc:mysql://localhost:3306/iwish`. `config/database.env.example` documents these names; copying it alone does not load it. Never commit real credentials or include them in the client.
+The schema covers accounts/sessions, friendships, catalog/wishlists, contributions/completion, notifications/video metadata and saved direct/item-secret chats. No domain HTTP feature is implemented yet. Setup never resets tables or creates database users. See [database setup, design and transaction rules](database/README.md), including optional fictional catalog seed data.
 
-Feature repositories call `Database.openConnection()` with try-with-resources and own their prepared SQL statements/transactions. Missing credentials produce an explicit configuration error. The migration does not create accounts, domain tables, or modify an existing database.
+Provision a restricted application DB account, copy `config/database.env.example` to ignored `config/database.env`, replace placeholders, and explicitly load it before running:
+
+```bash
+set -a
+source config/database.env
+set +a
+./mvnw compile exec:java
+```
+
+Copying the file alone does not configure the process. On Windows/NetBeans set IWISH_DB_USER, IWISH_DB_PASSWORD and optional IWISH_DB_URL in the run environment. Never put DB credentials in the client or Git. GET `/api/ready` queries MySQL schema version 1; it returns 200 when ready, otherwise a sanitized 503. GET `/api/health` continues working without MySQL.
+
+Normal checks require no database. With an isolated schema installed and its IWISH_DB_* variables loaded, run the opt-in real SQL/HTTP tests:
+
+```bash
+IWISH_DB_INTEGRATION=true ./mvnw clean verify
+```
+
+CI also installs schema.sql in a disposable MySQL 8.4 service and runs these checks. Repositories use prepared statements and try-with-resources. `Database.transaction(connection -> ...)` commits on success and rolls back SQL/runtime failures. Keep every repository call in that transaction on the supplied connection.
 
 ## HTTP contract and contribution
 
-[docs/HTTP_API.md](docs/HTTP_API.md) is authoritative for both repositories. Update it when agreeing endpoints and JSON fields with the client owner. Use feature branches and teammate review; link implementation and test evidence to Trello.
+[docs/HTTP_API.md](docs/HTTP_API.md) is authoritative for both repositories. It distinguishes implemented diagnostics from all future domain endpoints and defines F01 sessions, JSON/error types, friendship states, money/idempotency/completion and chat/media permissions. Client API helpers can send JSON, explicit bearer tokens and retry keys; domain owners supply validation and authentication.
+
+Start each feature from latest **Dev**, implement in `feature/<feature-name>`, verify both affected repositories, then open PRs targeting **Dev**. Recheck current Dev before merge and preserve teammate changes. Promotion from Dev to main is separate work. See [feature guide](docs/FEATURE_STRUCTURE.md).
 
 ## Migration source
 

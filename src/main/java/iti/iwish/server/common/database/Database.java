@@ -20,7 +20,27 @@ public final class Database {
         settings.setProperty("password", password);
         settings.setProperty("connectTimeout", "3000");
         settings.setProperty("socketTimeout", "5000");
+        settings.setProperty("useServerPrepStmts", "true");
         return DriverManager.getConnection(System.getenv().getOrDefault("IWISH_DB_URL",
-                "jdbc:mysql://localhost:3306/iwish"), settings);
+                "jdbc:mysql://localhost:3306/iwish?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"), settings);
+    }
+
+    @FunctionalInterface
+    public interface Work<T> { T run(Connection connection) throws SQLException; }
+
+    /** One connection per transaction; repositories must use the supplied connection throughout. */
+    public static <T> T transaction(Work<T> work) throws SQLException {
+        try (Connection connection = openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                T result = work.run(connection);
+                connection.commit();
+                return result;
+            } catch (SQLException | RuntimeException error) {
+                try { connection.rollback(); }
+                catch (SQLException rollbackError) { error.addSuppressed(rollbackError); }
+                throw error;
+            }
+        }
     }
 }
