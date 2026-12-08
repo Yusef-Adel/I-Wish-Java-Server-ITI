@@ -38,7 +38,7 @@ The health feature illustrates controller/service separation and has no database
 - Corresponding client/server models are separate classes; agree their wire fields through the server's `docs/HTTP_API.md`. Neither repository depends on the other's Maven project.
 - Existing F01-F14 ownership still applies. A feature owner changes both repositories as needed and links both PRs to the Trello task.
 
-This structure uses standard Java/JavaFX and Java HTTP; it does not add NestJS or another framework. Full screen implementation remains a separate design task.
+This structure uses standard Java/JavaFX and Java HTTP; it does not add NestJS or another framework. The client UI_DESIGN_SYSTEM.md documents the shared JavaFX baseline; full domain screens remain assigned feature work.
 
 ## F13 integration rules
 
