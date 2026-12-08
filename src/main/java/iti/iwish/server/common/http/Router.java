@@ -42,6 +42,7 @@ public final class Router implements HttpHandler {
                 HttpResponses.error(exchange, 405, "METHOD_NOT_ALLOWED", "Method not allowed.");
             }
         } catch (ApiException error) {
+            if (error.status() == 401) exchange.getResponseHeaders().set("WWW-Authenticate", "Bearer");
             HttpResponses.error(exchange, error.status(), error.code(), error.getMessage());
         } catch (SQLException error) {
             HttpResponses.error(exchange, 503, "DATABASE_UNAVAILABLE", "Database is unavailable or not initialized.");

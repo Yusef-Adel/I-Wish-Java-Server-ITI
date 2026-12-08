@@ -11,3 +11,6 @@ config/database.env
 nbproject/private/
 .DS_Store
 
+
+# User greeting videos are server data, never source artifacts.
+/data/media/

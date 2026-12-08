@@ -7,13 +7,13 @@ Authoritative for both independent repositories. Development source: **Dev** in 
 | Status | Surface | Owner |
 | --- | --- | --- |
 | Implemented, public | `GET /api/health`, `GET /api/ready`, common JSON/errors/routing | F13 Youssef |
-| Contract only, not registered | Registration, sessions, current user | F01 Youssef |
+| Implemented in F01/F09 feature branch | Registration, sessions, current user and exact username lookup | F01 Youssef |
 | Contract only, not registered | Friends, requests, own/friend wishlists | F02–F05 Rokaya |
 | Contract only, not registered | Catalog, contributions, completion and contributor notifications | F06–F08 Ramez |
-| Contract only, not registered | Receiver notification and gift video | F09 Youssef |
+| Implemented in F01/F09 feature branch | Inbox/read state, recipient gift reveal and contributor MP4 upload/private download | F09 Youssef |
 | Contract only, not registered | Direct/secret conversations, messages and persisted history | F10–F12 Soliman |
 
-An unimplemented route currently returns 404, not a fake success or an authentication response. There is no registration/login implementation in F13.
+An unimplemented route returns 404, not a fake success or an authentication response. F01/F09 are pending review in paired feature PRs; Dev gains them only after merge. F08 still creates completion/notification records; F09 reads those records and attaches videos. See [integration guide](F01_F09_INTEGRATION.md).
 
 ## Transport, types and errors
 
@@ -35,7 +35,7 @@ Default origin `http://localhost:9000`; LAN demo binds `IWISH_HTTP_HOST=0.0.0.0`
 
 | HTTP | Codes / meaning |
 | --- | --- |
-| 400 | INVALID_JSON, INVALID_ID, VALIDATION_ERROR, INVALID_QUERY |
+| 400 | INVALID_JSON, INVALID_ID, VALIDATION_ERROR, INVALID_QUERY, INVALID_VIDEO |
 | 401 | UNAUTHENTICATED: missing, invalid, expired or revoked bearer; include `WWW-Authenticate: Bearer` |
 | 403 | FORBIDDEN: authenticated user cannot perform action |
 | 404 | NOT_FOUND; also conceal another user's private conversation/media/notification |
@@ -44,7 +44,7 @@ Default origin `http://localhost:9000`; LAN demo binds `IWISH_HTTP_HOST=0.0.0.0`
 | 413 | PAYLOAD_TOO_LARGE |
 | 415 | UNSUPPORTED_MEDIA_TYPE |
 | 500 | INTERNAL_ERROR; never return SQL, stack traces, passwords or tokens |
-| 503 | DATABASE_UNAVAILABLE; unavailable connection, missing configuration or schema |
+| 503 | MEDIA_UNAVAILABLE for missing stored video; DATABASE_UNAVAILABLE; unavailable connection, missing configuration or schema |
 
 Response headers include `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. Clients retain form state on errors and allow retry. Do not log authorization headers, passwords or request bodies. There is no retry of monetary POSTs with a new key after an uncertain response.
 
@@ -54,7 +54,7 @@ Response headers include `Cache-Control: no-store` and `X-Content-Type-Options: 
 
 `GET /api/ready` → 200 `{"status":"ready","database":"ok","schemaVersion":1}` after a real SQL query confirms schema version 1. Missing config, failed connection/query, or missing schema marker → 503 DATABASE_UNAVAILABLE. This confirms connectivity and the installation marker; it does not audit every table or simulate domain transactions. Public response contains no server credentials or JDBC URL. Unsupported methods → 405; HEAD has no response body. Unknown paths → 404.
 
-## Accounts and session identity (F01, contract only)
+## Accounts and session identity (F01, implemented in this branch)
 
 Public:
 
@@ -77,9 +77,9 @@ User response: `{"id":"2","username":"sara","email":"sara@example.test","display
 {"token":"<43-character base64url opaque token>","expiresAt":"2026-12-08T19:00:00Z","user":{"id":"2","username":"sara","email":"sara@example.test","displayName":"Sara"}}
 ```
 
-Generate 32 random bytes with SecureRandom, encode base64url without padding, persist only SHA-256(token) in sessions.token_hash; expire after 24 hours. This is an opaque session, not JWT. F01 will implement `common/auth/SessionService.requireUser(exchange)` returning the DB user ID after expiry/revocation checks, throwing 401 otherwise. This helper is a contract, **not present yet**. Every protected feature must call it; never accept `userId`, `ownerId`, `senderId` or `contributorId` from the caller as its identity.
+Generate 32 random bytes with SecureRandom, encode base64url without padding, persist only SHA-256(token) in sessions.token_hash; expire after 24 hours. This is an opaque session, not JWT. F01 implements `common/auth/SessionService.requireUser(exchange)` returning the DB user ID after expiry/revocation checks, throwing 401 otherwise. This static helper is present and throws SQLException for the central sanitized database error boundary. Every protected feature must call it; never accept `userId`, `ownerId`, `senderId` or `contributorId` from the caller as its identity.
 
-All subsequent protected requests carry `Authorization: Bearer <token>`. Keep the token in client memory tied to the exact server origin; clear it on logout, origin change or 401. ApiClient takes it explicitly and never caches it. Do not put it in URLs, logs, source or preferences. A token from one origin must not be forwarded to another. Until F01 lands, write feature tests with a controlled authentication fixture; never merge a production bypass or an X-User-Id convention.
+All subsequent protected requests carry `Authorization: Bearer <token>`. Keep the token in client memory tied to the exact server origin; clear it on logout, origin change or 401. ApiClient takes it explicitly and never caches it. Do not put it in URLs, logs, source or preferences. A token from one origin must not be forwarded to another. For tests, create real hashed sessions through controlled fixtures or the registration/login endpoints; never merge a production bypass or an X-User-Id convention.
 
 ## Friendships and requests (F02/F03, contract only)
 
@@ -155,7 +155,7 @@ Transaction recipe (feature owner must implement/test, F13 supplies schema/helpe
 
 The original receipt's completedWishItemIds are the completions created at that request's created_at/transaction, not items completed by later requests. To reconstruct exactly, F08 must join the completion's triggering request ID (see [database design](../database/README.md)).
 
-## Completion, notifications and recipient video (F08/F09, contract only)
+## Completion, notifications and recipient video (F09 reads/media implemented; F08 event creation remains contract)
 
 | Method and route | Request / rule | Success |
 | --- | --- | --- |
@@ -167,9 +167,9 @@ The original receipt's completedWishItemIds are the completions created at that 
 
 Notification: `{"id":"41","kind":"GIFT_RECEIVED","giftId":"9","wishItemId":"12","createdAt":"2026-12-07T19:00:00Z","readAt":null}`. Contributor gets GIFT_FUNDED instead. No arbitrary user-supplied notification payload.
 
-Gift reveal: `{"id":"9","wishItemId":"12","completedAt":"2026-12-07T19:00:00Z","contributors":[{"id":"2","username":"sara","displayName":"Sara"}],"videoStatus":"PENDING"}`. Once ready, videoStatus READY and `"video":{"id":"6","url":"/api/media/6","contentType":"video/mp4","byteSize":102400,"durationSeconds":10}`. Include all distinct contributors, not only the final one. Pending video is an explicit intermediate state; F09 must arrange a contributor greeting or generated bundled reveal clip so the demo recipient ultimately receives a short video. A completion notification opens the gift resource to show updated video state.
+Gift reveal: `{"id":"9","wishItemId":"12","wishName":"Demo book","recipientId":"3","canUploadVideo":false,"completedAt":"2026-12-07T19:00:00Z","contributors":[{"id":"2","username":"sara","displayName":"Sara"}],"videoStatus":"PENDING"}`. Once ready, videoStatus READY and `"video":{"id":"6","url":"/api/media/6","contentType":"video/mp4","byteSize":102400,"durationSeconds":10}`. Include all distinct contributors, not only the final one. Pending video is an explicit intermediate state; F09 supplies a contributor greeting upload action. `canUploadVideo` is true only for a contributor while no video is attached; the owner cannot upload. Before a contributor uploads, the recipient sees a pending greeting and can refresh. The demo requires a contributor to upload a greeting; no video is fabricated at server startup. A completion notification opens the gift resource to show updated video state.
 
-Video limits/formats are team assumptions. F09 validates actual MP4 bytes and duration server-side (not just extension/MIME), uses generated storage names outside public/static roots, writes to temp then atomically installs file/DB metadata, cleans failed/orphan uploads, and enforces access on every read. Never accept filesystem paths/remote video URLs from clients. A second video upload → 409 VIDEO_ALREADY_SET; no overwriting in v1. Media metadata is stored in MySQL, bytes in server-owned storage. No arbitrary media upload endpoint. No HTTP Range support promised yet; JavaFX clients download the authorized complete file using HttpClient to a temporary local file, play its URI with JavaFX Media, then delete it on close. Never put the bearer token in the media URL. Media handlers use a separate streaming size limit, not HttpRequests.jsonObject.
+Video limits/formats are team assumptions. Implemented validation accepts nonfragmented, self-contained MP4 with H.264 video (maximum 4096 pixels per dimension), optional AAC audio, valid bounded sample/chunk tables and positive duration up to 60 seconds (metadata rounded up to whole seconds). Wrong Content-Type returns 415 UNSUPPORTED_MEDIA_TYPE; malformed/unsupported MP4 bytes return 400 INVALID_VIDEO; oversize returns 413. Container validation is not full decoder verification: playback also depends on JavaFX/platform codecs. F09 validates actual MP4 bytes and duration server-side (not just extension/MIME), uses generated storage names outside public/static roots, writes to temp then atomically installs file/DB metadata, cleans failed/orphan uploads, and enforces access on every read. Never accept filesystem paths/remote video URLs from clients. A second video upload → 409 VIDEO_ALREADY_SET; no overwriting in v1. Media metadata is stored in MySQL, bytes in server-owned storage configured by IWISH_MEDIA_DIR (default data/media). Keep that directory private, persistent and backed up together with MySQL. Startup does not create gift/completion/notification records. No arbitrary media upload endpoint. No HTTP Range support promised yet; JavaFX clients download the authorized complete file using HttpClient to a temporary local file, play its URI with JavaFX Media, then delete it on close. Never put the bearer token in the media URL. Media handlers use a separate streaming size limit, not HttpRequests.jsonObject.
 
 ## Chat and saved history (F10/F11/F12, contract only)
 

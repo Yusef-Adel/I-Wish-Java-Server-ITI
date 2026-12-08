@@ -58,7 +58,7 @@ Install the complete initial schema explicitly using an authorized MySQL 8.0.16+
 mysql -u YOUR_ADMIN_USER -p < database/schema.sql
 ```
 
-The schema covers accounts/sessions, friendships, catalog/wishlists, contributions/completion, notifications/video metadata and saved direct/item-secret chats. No domain HTTP feature is implemented yet. Setup never resets tables or creates database users. See [database setup, design and transaction rules](database/README.md), including optional fictional catalog seed data.
+The schema covers accounts/sessions, friendships, catalog/wishlists, contributions/completion, notifications/video metadata and saved direct/item-secret chats. This feature branch implements F01 accounts and F09 inbox/gift/video; other domain APIs remain assigned work. F01/F09 require review before becoming available on Dev. Setup never resets tables or creates database users. See [database setup, design and transaction rules](database/README.md), including optional fictional catalog seed data.
 
 Provision a restricted application DB account, copy `config/database.env.example` to ignored `config/database.env`, replace placeholders, and explicitly load it before running:
 
@@ -81,10 +81,14 @@ CI also installs schema.sql in a disposable MySQL 8.4 service and runs these che
 
 ## HTTP contract and contribution
 
-[docs/HTTP_API.md](docs/HTTP_API.md) is authoritative for both repositories. It distinguishes implemented diagnostics from all future domain endpoints and defines F01 sessions, JSON/error types, friendship states, money/idempotency/completion and chat/media permissions. Client API helpers can send JSON, explicit bearer tokens and retry keys; domain owners supply validation and authentication.
+[docs/HTTP_API.md](docs/HTTP_API.md) is authoritative for both repositories. It distinguishes implemented diagnostics/F01/F09 from remaining domain contracts and defines F01 sessions, JSON/error types, friendship states, money/idempotency/completion and chat/media permissions. Client API helpers can send JSON, explicit bearer tokens and retry keys; domain owners validate their fields/permissions and reuse SessionService.requireUser.
 
 Start each feature from latest **Dev**, implement in `feature/<feature-name>`, verify both affected repositories, then open PRs targeting **Dev**. Recheck current Dev before merge and preserve teammate changes. Promotion from Dev to main is separate work. See [feature guide](docs/FEATURE_STRUCTURE.md).
 
 ## Migration source
 
-Extracted from [https://github.com/Yusef-Adel/I-Wish-Java-Client-ITI/commit/3d94395c9da9ae8d61c381143fedb232d2f0d843](https://github.com/Yusef-Adel/I-Wish-Java-Client-ITI/commit/3d94395c9da9ae8d61c381143fedb232d2f0d843). The renamed client retains the complete original repository history. This server begins with a fresh extraction commit. Domain features remain for the team.
+Extracted from [https://github.com/Yusef-Adel/I-Wish-Java-Client-ITI/commit/3d94395c9da9ae8d61c381143fedb232d2f0d843](https://github.com/Yusef-Adel/I-Wish-Java-Client-ITI/commit/3d94395c9da9ae8d61c381143fedb232d2f0d843). The renamed client retains the complete original repository history. This server begins with a fresh extraction commit. Remaining domain features stay assigned to their owners.
+
+## Accounts and recipient gifts (F01/F09, pending review)
+
+See [F01/F09 integration and verification](docs/F01_F09_INTEGRATION.md). Accounts create a default wishlist atomically. Bearer sessions are hashed in MySQL and expire after 24 hours. F09 reads F08 completion/notification rows; it does not generate fake gifts. Contributors can attach one private greeting MP4 per completed gift. Set `IWISH_MEDIA_DIR` to a persistent server-only directory (default `data/media`, ignored by Git); back it up with database metadata. Existing schema v1 is sufficient. These changes are proposed to Dev; do not assume they exist in another checkout until the PRs merge.

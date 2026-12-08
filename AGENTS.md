@@ -20,7 +20,7 @@ Fetch current origin/Dev before branching, inspect working tree and remote heads
 
 Keep classes directly inside features/<feature>/, without controller/api/model subfolders. Client Controller handles JavaFX, Api handles HTTP, model holds feature data; server Controller handles HTTP, Service handles rules, Repository handles prepared SQL. FXML and optional CSS mirror the client feature package under resources. Shared helpers live under common/.
 
-F13 implements infrastructure and diagnostics only. Domain routes in HTTP_API.md are specified, not implemented. F01's common/auth/SessionService.requireUser is also a contract, not a present helper: inspect current Dev before using it. Never merge a production authentication bypass. Test missing dependencies with controlled test fixtures, not fake production success.
+This feature branch implements F01 accounts/session identity and F09 notification reading/gift reveal/video, alongside F13 infrastructure. Review status matters: these helpers are not available on Dev until the paired PRs are approved and merged. Read docs/F01_F09_INTEGRATION.md (server repository) for SessionService.requireUser, ClientSession and the shared navigation integration. Other domain routes remain contracts; inspect the checkout's HTTP_API.md implementation table. Never merge a production authentication bypass. Test missing dependencies with controlled test fixtures, not fake production success.
 
 Use JSON string IDs and two-decimal money strings; use BigDecimal and DECIMAL, never double for money. Server derives actor identity from the bearer session, not caller-supplied user IDs. Recheck ownership/current friendship on protected operations. Keep tokens and credentials out of source, logs, URLs and client preferences.
 

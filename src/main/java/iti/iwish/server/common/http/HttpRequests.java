@@ -16,6 +16,13 @@ public final class HttpRequests {
     private static final Gson JSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
     private HttpRequests() {}
 
+    /** Reject unsupported query parameters consistently across feature boundaries. */
+    public static void noQuery(HttpExchange exchange) {
+        if (exchange.getRequestURI().getRawQuery() != null) {
+            throw new ApiException(400, "INVALID_QUERY", "This endpoint accepts no query parameters.");
+        }
+    }
+
     public static JsonObject jsonObject(HttpExchange exchange) throws IOException {
         String type = exchange.getRequestHeaders().getFirst("Content-Type");
         if (type == null || !type.split(";", 2)[0].trim().equalsIgnoreCase("application/json")) {
