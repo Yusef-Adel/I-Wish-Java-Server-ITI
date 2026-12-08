@@ -17,11 +17,8 @@ public class GiftsController {
             long user=SessionService.requireUser(e);HttpRequests.noQuery(e);
             String type=e.getRequestHeaders().getFirst("Content-Type");
             if(type==null||!type.equalsIgnoreCase("video/mp4"))throw new ApiException(415,"UNSUPPORTED_MEDIA_TYPE","Upload raw video/mp4 bytes.");
-            String declared=e.getRequestHeaders().getFirst("Content-Length");
-            if(declared!=null) {
-                try{if(Long.parseLong(declared)>GiftsService.MAX_VIDEO_BYTES)throw new ApiException(413,"PAYLOAD_TOO_LARGE","Video exceeds 20 MiB.");}
-                catch(NumberFormatException invalid){throw new ApiException(400,"VALIDATION_ERROR","Invalid video length.");}
-            }
+            // Enforce the actual streaming limit in GiftsService. An early length-only rejection
+            // leaves a large request unread and Java 21 can reset the connection before JSON arrives.
             HttpResponses.send(e,200,service.upload(user,Router.id(e,3),e.getRequestBody()));
         }).add("GET","/api/media/{id}",e->{
             long user=SessionService.requireUser(e);HttpRequests.noQuery(e);
