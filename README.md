@@ -1,5 +1,7 @@
 # I Wish Java Server ITI
 
+**Team start here:** read [AGENTS.md](AGENTS.md) and the [team handoff](docs/TEAM_HANDOFF.md) before implementing a feature. New agents should use those files rather than earlier chat history.
+
 Java HTTP server and MySQL setup for Youssef, Rokaya, Ramez, and Soliman. Companion JavaFX client: [https://github.com/Yusef-Adel/I-Wish-Java-Client-ITI](https://github.com/Yusef-Adel/I-Wish-Java-Client-ITI).
 
 ## Run
