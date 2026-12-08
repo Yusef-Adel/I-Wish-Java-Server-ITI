@@ -16,6 +16,7 @@ class RouterTest {
 
     @BeforeEach void start() throws Exception {
         Router router = new Router()
+                .add("PUT", "/api/reject-upload", e -> { throw new ApiException(413, "PAYLOAD_TOO_LARGE", "Video exceeds 20 MiB."); })
                 .add("GET", "/api/null", e -> HttpResponses.send(e, 200, java.util.Collections.singletonMap("nextAfterId", null)))
                 .add("DELETE", "/api/empty", e -> HttpResponses.send(e, 204, null))
                 .add("POST", "/api/echo", e -> HttpResponses.send(e, 200, HttpRequests.jsonObject(e)))
@@ -61,6 +62,17 @@ class RouterTest {
         assertEquals(500, error.statusCode());
         assertFalse(error.body().contains("private"));
     }
+    @Test void deliversCompleteJsonWhenRejectingAnUnreadLargeUpload() throws Exception {
+        byte[] oversized = new byte[20 * 1024 * 1024 + 1];
+        var request = HttpRequest.newBuilder(base.resolve("/api/reject-upload"))
+                .timeout(java.time.Duration.ofSeconds(15))
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(oversized)).build();
+        var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(413, response.statusCode());
+        assertEquals("PAYLOAD_TOO_LARGE", JsonParser.parseString(response.body()).getAsJsonObject()
+                .getAsJsonObject("error").get("code").getAsString());
+    }
+
     private HttpResponse<String> get(String path) throws Exception {
         return client.send(HttpRequest.newBuilder(base.resolve(path)).build(), HttpResponse.BodyHandlers.ofString());
     }
