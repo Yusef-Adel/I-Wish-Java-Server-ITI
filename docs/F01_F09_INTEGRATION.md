@@ -8,7 +8,7 @@ F01: registration, username login, current user, logout and authenticated exact-
 
 F09: stored notification inbox and read state, completed gift with every distinct contributor, and one bundled greeting offered to the recipient without an upload. The server retains its existing optional private media endpoints for compatibility. See [F09 operation and manual dev fixture](F09_GIFT_REVEAL.md).
 
-No schema migration, new framework, sibling Maven dependency or client JDBC is introduced. `database/schema.sql` remains the installed v1 baseline. F02–F08 and F10–F12 remain with their owners; F09 does not create funding/completion events.
+The birth-date migration adds a nullable database column. `database/schema.sql` remains the installed v1 baseline. Both applications build independently and only the server uses JDBC. F02–F08 and F10–F12 remain with their owners; F09 does not create funding/completion events.
 
 ## Server: protect and register your feature
 
