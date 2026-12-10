@@ -56,7 +56,10 @@ Install the complete initial schema explicitly using an authorized MySQL 8.0.16+
 
 ```bash
 mysql -u YOUR_ADMIN_USER -p < database/schema.sql
+mysql -u YOUR_ADMIN_USER -p < database/migrations/002_user_birth_date.sql
 ```
+
+For an existing v1 installation, apply only migration 002 to add the optional date of birth field. Back up the database before applying schema changes.
 
 The schema covers accounts/sessions, friendships, catalog/wishlists, contributions/completion, notifications/video metadata and saved direct/item-secret chats. This feature branch implements F01 accounts and F09 inbox/gift/video; other domain APIs remain assigned work. F01/F09 require review before becoming available on Dev. Setup never resets tables or creates database users. See [database setup, design and transaction rules](database/README.md), including optional fictional catalog seed data.
 
