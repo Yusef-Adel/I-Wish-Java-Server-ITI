@@ -27,7 +27,11 @@ public final class HttpResponses {
             byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
             boolean noBody = exchange.getRequestMethod().equals("HEAD") || status == 204;
             exchange.sendResponseHeaders(status, noBody ? -1 : bytes.length);
-            if (!noBody) exchange.getResponseBody().write(bytes);
+            if (!noBody) {
+                // Finish/flush the response before exchange.close drains an unread rejected upload.
+                // Java 21 can otherwise close the socket with the JSON body still buffered.
+                try (var response = exchange.getResponseBody()) { response.write(bytes); }
+            }
         }
     }
 }

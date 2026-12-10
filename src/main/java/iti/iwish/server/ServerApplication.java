@@ -2,6 +2,10 @@ package iti.iwish.server;
 
 import com.sun.net.httpserver.HttpServer;
 import iti.iwish.server.common.http.Router;
+import iti.iwish.server.features.accounts.AccountsController;
+import iti.iwish.server.features.accounts.AccountsService;
+import iti.iwish.server.features.gifts.GiftsController;
+import iti.iwish.server.features.notifications.NotificationsController;
 import iti.iwish.server.features.health.ReadinessController;
 import iti.iwish.server.features.health.HealthController;
 import iti.iwish.server.features.health.HealthService;
@@ -35,6 +39,9 @@ public class ServerApplication {
         Router router = new Router()
                 .add("GET", "/api/health", new HealthController(new HealthService())::handle)
                 .add("GET", "/api/ready", new ReadinessController()::handle);
+        new AccountsController(new AccountsService()).registerRoutes(router);
+        new NotificationsController().registerRoutes(router);
+        new GiftsController().registerRoutes(router);
         server.createContext("/", router);
         return server;
     }

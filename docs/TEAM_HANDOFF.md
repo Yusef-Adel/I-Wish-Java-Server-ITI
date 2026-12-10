@@ -1,6 +1,6 @@
 # i-Wish — team implementation handoff
 
-Baseline: 7 December 2026, after F13. Start from **Dev** in both repositories. This is the shared starting guide; the live repository documents override the Word snapshot when they evolve. Team decisions below implement the instructor scope; generated design concepts do not add requirements.
+Updated: 8 December 2026, with F01/F09 proposed for review. Start from **Dev** in both repositories. This is the shared starting guide; the live repository documents override the Word snapshot when they evolve. Team decisions below implement the instructor scope; generated design concepts do not add requirements.
 
 [Shareable Word guide](I-Wish-Team-Implementation-Guide.docx) — dated overview for teammates; the source documents below remain authoritative.
 
@@ -36,7 +36,7 @@ Stitch: https://stitch.google.com/projects/8208628256409612207
 
 Implemented: standalone builds; JavaFX connection screen and async ApiClient; HTTP routing/JSON/error helpers; MySQL connection/transaction helper; full initial schema; setup instructions; GET /api/health and GET /api/ready. Shared JavaFX theme, bundled fonts and a runnable component preview accompany this onboarding handoff.
 
-Not implemented: registration/login/session service, friendship/wishlist/catalog APIs, contributions/completion services, notifications/video delivery, direct/secret chat and their domain screens. Having tables and endpoint examples is not having those features. The preview contains fictional UI specimens and does not call domain APIs.
+Implemented in this feature branch, pending paired Dev review: accounts/session identity, notification inbox/read state, gift reveal and contributor greeting upload/private playback, plus shared signed-in navigation. See [F01/F09 integration](F01_F09_INTEGRATION.md) before using these helpers. Not implemented: friendship/wishlist/catalog APIs, contribution/completion event creation, direct/secret chat and their screens. Having tables and endpoint examples is not having those features. The preview contains fictional UI specimens and does not call domain APIs.
 
 F13 evidence: server PR https://github.com/Yusef-Adel/I-Wish-Java-Server-ITI/pull/1 and client PR https://github.com/Yusef-Adel/I-Wish-Java-Client-ITI/pull/1. Builds, isolated MySQL constraints/commit/rollback, and separate client + packaged server → MySQL response were verified on one Linux machine. Separate-machine LAN acceptance and Soliman reviewer confirmation remain pending. GitHub Actions workflows were added but no remote run was observed at the F13 handoff. Windows has not been verified. Check current PR/check state before claiming later results.
 
@@ -57,7 +57,7 @@ Install JDK 21+; verify java -version. Maven Wrapper downloads dependencies on i
 ./mvnw -Djavafx.mainClass=iti.iwish.client.common.styles.StylePreviewLauncher javafx:run
 ```
 
-Windows uses mvnw.cmd instead of ./mvnw. The default client origin is http://localhost:9000. /api/health returns 200 without DB credentials; /api/ready returns 503 until the DB/schema/environment are ready. An offline connection message is expected when no server is running.
+Windows uses mvnw.cmd instead of ./mvnw. The default client origin is http://localhost:9000. F01/F09 starts at sign-in; use -Diwish.connectionOnly=true for database-independent diagnostics. /api/health returns 200 without DB credentials; /api/ready returns 503 until the DB/schema/environment are ready. An offline connection message is expected when no server is running.
 
 For MySQL development, use MySQL 8.0.16+ and follow database/README.md. An authorized administrator imports database/schema.sql once into an empty iwish database and provisions a restricted server application account. Optional database/dev-seed.sql inserts fictional catalog only; it does not create usable logins. Do not run setup again against existing tables or reset another person's DB.
 
@@ -139,7 +139,7 @@ Work in parallel on FXML, feature API mapping, repositories and focused service 
 
 ## 7. Rules to preserve
 
-- F01's planned common/auth/SessionService.requireUser(exchange) is not implemented by F13. It will resolve a hashed opaque bearer token to the current user. Never accept caller-supplied sender/owner/contributor identity as authentication.
+- F01 now supplies common/auth/SessionService.requireUser(exchange) on this feature branch; use it after paired PR review/merge. It resolves a hashed opaque bearer token to the current user. Never accept caller-supplied sender/owner/contributor identity as authentication.
 - JSON IDs are decimal strings. Money is a two-decimal string and EGP; Java BigDecimal and MySQL DECIMAL(12,2). Progress is total funded amount / target amount, not contributor count.
 - Contributions are atomic across their allocation batch, idempotent across retries, capped at remaining funding and restricted to one accepted friend's items. Follow HTTP_API.md for locking, receipt hashes and completion/notification transaction rules.
 - Each secret conversation belongs to one wish item. The recipient cannot create/join/list/read/write it. Direct and secret message history is saved server-side. Permissions are checked on every request, not just at creation.
@@ -148,7 +148,7 @@ Work in parallel on FXML, feature API mapping, repositories and focused service 
 
 ## 8. UI implementation
 
-Read the client UI guide and recorded Stitch reference. The bundled theme is a usable JavaFX baseline: approved palette/fonts, shared actions/fields/cards/sidebar/dialog/message/progress classes, and a runnable preview. Full domain screens, navigation actions, video player and specialized gift artwork remain feature work.
+Read the client UI guide and recorded Stitch reference. The bundled theme is a usable JavaFX baseline: approved palette/fonts, shared actions/fields/cards/sidebar/dialog/message/progress classes, and a runnable preview. Accounts, inbox and gift/video screens are implemented in the F01/F09 branch. Remaining domain screens and their navigation actions remain feature work.
 
 Apply AppTheme.apply(scene) on the JavaFX thread; also apply it to dialog Scenes (for Dialog, attach app.css to its DialogPane and ensure AppTheme fonts were loaded on the owning Scene). Use global classes first, feature CSS only for the feature's layout. FXML is native JavaFX; do not embed Stitch HTML/Tailwind or introduce a browser frontend.
 
@@ -185,4 +185,4 @@ changed, checks run/skipped and outstanding dependencies. Do not merge
 or update main; report the Dev PRs for review. My Trello card: [URL].
 ```
 
-Suggested task replacement: Rokaya F02/F03 first; Ramez F06 first; Soliman F10/F12 first; Youssef F01 first. Each member then takes the next assigned slice after its dependencies are available. If your agent cannot open Stitch, the committed reference, actual JavaFX preview, fonts and styles let it start; obtain access before reproducing any missing specialized artwork.
+Suggested task replacement: Rokaya F02/F03 first; Ramez F06 first; Soliman F10/F12 first; Youssef: integrate reviewed F01/F09 helpers; remaining feature owners retain their assigned scope. Each member then takes the next assigned slice after its dependencies are available. If your agent cannot open Stitch, the committed reference, actual JavaFX preview, fonts and styles let it start; obtain access before reproducing any missing specialized artwork.
