@@ -18,7 +18,7 @@ Every download rechecks gift authorization and refuses missing/changed/symlink/i
 
 ## Development before F08 lands
 
-On an isolated development DB, register `demo_recipient` and `demo_contributor` through real F01, then explicitly run `database/dev-f09-gift.sql` as one batch. Stop and roll back on any SQL error. It inserts a clearly fictional funded wish, contribution, completion and notices for those users, with no usable account passwords or sessions in the script. It is not a migration and must never run automatically or against real users. Each execution intentionally creates another development gift. The fixture creates a wishlist for the fictional recipient if needed. The recipient opens their notification and can play the bundled clip immediately. Without manually seeded/F08-completed gifts, an empty inbox is the correct state.
+On an isolated development DB, register `demo_recipient` and `demo_contributor` through real F01, then explicitly run `database/dev-f09-gift.sql` as one batch. Stop and roll back on any SQL error. It inserts a clearly fictional funded wish, contribution, completion and notices for those users, with no usable account passwords or sessions in the script. It is not a migration and must never run automatically or against real users. Each execution intentionally creates another development gift. The fixture creates a wishlist for the fictional recipient or reopens their existing deleted list when needed. The recipient opens their notification and can play the bundled clip immediately. Without manually seeded/F08-completed gifts, an empty inbox is the correct state.
 
 ## Tests
 
