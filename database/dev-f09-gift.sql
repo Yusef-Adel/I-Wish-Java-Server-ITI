@@ -5,8 +5,12 @@
 USE iwish;
 SET @f09_owner=(SELECT id FROM users WHERE username='demo_recipient');
 SET @f09_friend=(SELECT id FROM users WHERE username='demo_contributor');
-SET @f09_list=(SELECT id FROM wishlists WHERE owner_id=@f09_owner AND status='ACTIVE');
 START TRANSACTION;
+INSERT INTO wishlists(owner_id)
+SELECT @f09_owner WHERE @f09_owner IS NOT NULL
+AND NOT EXISTS (SELECT 1 FROM wishlists WHERE owner_id=@f09_owner);
+UPDATE wishlists SET status='ACTIVE' WHERE owner_id=@f09_owner AND status='DELETED';
+SET @f09_list=(SELECT id FROM wishlists WHERE owner_id=@f09_owner AND status='ACTIVE');
 INSERT INTO catalog_items(name,description,price) VALUES
 ('F09 fictional greeting gift','Manually seeded completed gift for receiver/video development before F08 lands.',10.00);
 SET @f09_catalog=LAST_INSERT_ID();

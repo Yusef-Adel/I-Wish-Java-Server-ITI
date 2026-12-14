@@ -24,9 +24,6 @@ public class AccountsRepository {
                     id = keys.getLong(1);
                 }
             }
-            try (var query = connection.prepareStatement("INSERT INTO wishlists(owner_id) VALUES (?)")) {
-                query.setLong(1, id); query.executeUpdate();
-            }
             return new Account(Long.toString(id), username, email, displayName);
         });
     }

@@ -52,7 +52,7 @@ class AccountsIntegrationTest {
         try(var db=Database.openConnection();var query=db.prepareStatement("SELECT password_hash,(SELECT COUNT(*) FROM wishlists WHERE owner_id=users.id) AS lists FROM users WHERE id=?")) {
             query.setLong(1,id);try(var rows=query.executeQuery()){
                 assertTrue(rows.next());assertTrue(rows.getString(1).startsWith("pbkdf2-sha256$600000$"));
-                assertNotEquals(PASSWORD,rows.getString(1));assertEquals(1,rows.getInt(2));
+                assertNotEquals(PASSWORD,rows.getString(1));assertEquals(0,rows.getInt(2));
             }
         }
         var login=login(username.toUpperCase(Locale.ROOT),PASSWORD);assertEquals(201,login.statusCode(),login.body());
@@ -69,7 +69,7 @@ class AccountsIntegrationTest {
         assertEquals(401,request("GET","/api/me",null,token).statusCode());
     }
 
-    @Test void duplicateRacesHaveOneAccountAndWishlistAndLoginErrorsAreGeneric() throws Exception {
+    @Test void duplicateRacesHaveOneAccountAndLoginErrorsAreGeneric() throws Exception {
         try(var pool=Executors.newVirtualThreadPerTaskExecutor()) {
             var first=pool.submit(()->register(username,username+"@example.test"));
             var second=pool.submit(()->register(username.toUpperCase(Locale.ROOT),username+"@example.test"));
