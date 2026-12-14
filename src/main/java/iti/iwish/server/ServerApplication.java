@@ -15,6 +15,11 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import iti.iwish.server.features.catalog.CatalogController;
+import iti.iwish.server.features.catalog.CatalogRepository;
+import iti.iwish.server.features.catalog.CatalogService;
+
+
 public class ServerApplication {
     public static void main(String[] args) throws Exception {
         String host = System.getProperty("iwish.http.host",
@@ -42,6 +47,7 @@ public class ServerApplication {
         new AccountsController(new AccountsService()).registerRoutes(router);
         new NotificationsController().registerRoutes(router);
         new GiftsController().registerRoutes(router);
+        new CatalogController(new CatalogService(new CatalogRepository())).registerRoutes(router);
         server.createContext("/", router);
         return server;
     }
