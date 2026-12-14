@@ -9,6 +9,8 @@ import iti.iwish.server.features.notifications.NotificationsController;
 import iti.iwish.server.features.health.ReadinessController;
 import iti.iwish.server.features.health.HealthController;
 import iti.iwish.server.features.health.HealthService;
+import iti.iwish.server.features.friends.FriendsController;
+import iti.iwish.server.features.friends.FriendsService;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.concurrent.CountDownLatch;
@@ -42,6 +44,7 @@ public class ServerApplication {
         new AccountsController(new AccountsService()).registerRoutes(router);
         new NotificationsController().registerRoutes(router);
         new GiftsController().registerRoutes(router);
+        new FriendsController(new FriendsService()).registerRoutes(router);
         server.createContext("/", router);
         return server;
     }
