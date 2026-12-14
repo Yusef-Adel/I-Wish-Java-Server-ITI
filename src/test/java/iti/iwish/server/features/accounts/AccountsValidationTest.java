@@ -34,6 +34,19 @@ class AccountsValidationTest {
         assertEquals(401,invalidLogin.statusCode());
         assertTrue(invalidLogin.body().contains("Username or password is incorrect."));
     }
+    @Test void registrationAcceptsEightCodePointsAndRejectsSeven() throws Exception {
+        var service = new AccountsService(new AccountsRepository() {
+            @Override
+            public Account create(String username, String email, String displayName, String passwordHash) {
+                assertTrue(passwordHash.startsWith("pbkdf2-sha256$"));
+                return new Account("1", username, email, displayName);
+            }
+        });
+
+        assertThrows(iti.iwish.server.common.http.ApiException.class,
+                () -> service.register("valid_user", "user@example.test", "Name", "123456😀"));
+        assertEquals("1", service.register("valid_user", "user@example.test", "Name", "1234567😀").id());
+    }
     @Test void rejectsMissingMalformedAndRepeatedBearerHeadersWithoutDatabaseAccess() throws Exception {
         for (String header : new String[]{"", "Bearer short", "Basic abc", "Bearer "+"x".repeat(44)}) {
             var request = HttpRequest.newBuilder(origin.resolve("/api/me"));

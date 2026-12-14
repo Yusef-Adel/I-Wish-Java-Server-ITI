@@ -60,7 +60,7 @@ Public:
 
 | Method and route | Request | Success |
 | --- | --- | --- |
-| POST `/api/accounts` | `{"username":"sara","email":"sara@example.test","displayName":"Sara","password":"a-long-demo-password"}` | 201 user; Location `/api/me`; create default active wishlist in same transaction |
+| POST `/api/accounts` | `{"username":"sara","email":"sara@example.test","displayName":"Sara","password":"a-long-demo-password"}` | 201 user; Location `/api/me` |
 | POST `/api/sessions` | `{"username":"sara","password":"a-long-demo-password"}` | 201 session below; Location `/api/session` |
 
 Protected:
@@ -71,7 +71,7 @@ Protected:
 | DELETE `/api/session` | none | 204; revoke current token |
 | GET `/api/users?username=sara` | exact normalized username; no list pagination | 200 `{"items":[{"id":"2","username":"sara","displayName":"Sara"}]}` or empty items; never email/hash/session |
 
-User response: `{"id":"2","username":"sara","email":"sara@example.test","displayName":"Sara"}`. Email is returned only for the current user/registration. Password: 12–128 code points, reject larger UTF-8 payloads through the global limit. F01 stores a versioned, salted adaptive hash, e.g. PBKDF2WithHmacSHA256 (600,000 iterations, random 16-byte salt, 32-byte hash); compare using constant-time equality. Never store plaintext or reversible passwords. Invalid login always returns the same 401 message. Rate-limit login before exposing beyond the demo LAN.
+User response: `{"id":"2","username":"sara","email":"sara@example.test","displayName":"Sara"}`. Email is returned only for the current user/registration. Password: 8–128 code points, reject larger UTF-8 payloads through the global limit. F01 stores a versioned, salted adaptive hash, e.g. PBKDF2WithHmacSHA256 (600,000 iterations, random 16-byte salt, 32-byte hash); compare using constant-time equality. Never store plaintext or reversible passwords. Invalid login always returns the same 401 message. Rate-limit login before exposing beyond the demo LAN.
 
 ```json
 {"token":"<43-character base64url opaque token>","expiresAt":"2026-12-08T19:00:00Z","user":{"id":"2","username":"sara","email":"sara@example.test","displayName":"Sara"}}
@@ -107,11 +107,11 @@ Removing friendship blocks future wishlist access, contributions, and chat read/
 | --- | --- | --- |
 | GET `/api/catalog` | active catalog, pagination | 200 catalog list |
 | GET `/api/catalog/{id}` | active item | 200 catalog item |
-| GET `/api/me/wishlist` | own active wishlist | 200 wishlist; deleted list → 404 |
+| GET `/api/me/wishlist` | own active wishlist | 200 wishlist; absent/deleted list → 404 |
 | POST `/api/me/wishlist` | `{"title":"My wishes"}`; only if absent/deleted | 201 wishlist; Location `/api/me/wishlist`; active existing → 409 REQUEST_CONFLICT |
 | PUT `/api/me/wishlist` | `{"title":"Birthday wishes"}` | 200 wishlist metadata (id, ownerId, title) |
 | DELETE `/api/me/wishlist` | reject if any entry has contributions or completion | 204; soft-delete list and mark active entries REMOVED |
-| GET `/api/me/wishlist/items` | pagination, excludes REMOVED | 200 wish item list |
+| GET `/api/me/wishlist/items` | pagination, excludes REMOVED | 200 wish item list; absent/deleted own list → 200 with empty items |
 | POST `/api/me/wishlist/items` | `{"catalogItemId":"5","note":"Blue please"}` | 201 wish item; Location `/api/wish-items/12` |
 | PUT `/api/me/wishlist/items/{id}` | `{"note":"Green please"}` | 200 wish item; owner only, ACTIVE only |
 | DELETE `/api/me/wishlist/items/{id}` | owner only; no contributions/completion | 204; soft-remove; locked item → 409 WISH_LOCKED |
@@ -121,7 +121,7 @@ Removing friendship blocks future wishlist access, contributions, and chat read/
 
 Catalog item: `{"id":"5","name":"Demo book","description":"Fictional item","price":"250.00","currency":"EGP"}`; optional imageUrl. Only an administrator populates catalog through prepared/manual SQL in this iteration; no public catalog write API. Retire catalog using active=false; never delete referenced items.
 
-Wishlist metadata: `{"id":"4","ownerId":"3","title":"My wishes"}`. It has one owner and may contain many entries. Registration creates its default list; reopening a deleted list reuses its ID and keeps old REMOVED entries hidden. Duplicate catalog entries are allowed as separate wishes; one wish entry represents one gift (no quantity). These are explicit simplifying assumptions.
+Wishlist metadata: `{"id":"4","ownerId":"3","title":"My wishes"}`. An account can have at most one wishlist, with many entries. Registration leaves the account without a wishlist. F04 shows the first-wish empty state for an account without an active list. Its first-add workflow can create or reopen the list via `POST /api/me/wishlist` before adding the item. When reopening a deleted list, reuse its ID and keep old REMOVED entries hidden. Duplicate catalog entries are allowed as separate wishes. Each wish entry represents one gift.
 
 Wish item: `{"id":"12","wishlistId":"4","catalogItem":{"id":"5","name":"Demo book"},"note":"Blue please","targetAmount":"250.00","fundedAmount":"100.00","remainingAmount":"150.00","currency":"EGP","status":"ACTIVE"}`.
 
@@ -167,9 +167,9 @@ The original receipt's completedWishItemIds are the completions created at that 
 
 Notification: `{"id":"41","kind":"GIFT_RECEIVED","giftId":"9","wishItemId":"12","createdAt":"2026-12-07T19:00:00Z","readAt":null}`. Contributor gets GIFT_FUNDED instead. No arbitrary user-supplied notification payload.
 
-Gift reveal: `{"id":"9","wishItemId":"12","wishName":"Demo book","recipientId":"3","canUploadVideo":false,"completedAt":"2026-12-07T19:00:00Z","contributors":[{"id":"2","username":"sara","displayName":"Sara"}],"videoStatus":"PENDING"}`. Once ready, videoStatus READY and `"video":{"id":"6","url":"/api/media/6","contentType":"video/mp4","byteSize":102400,"durationSeconds":10}`. Include all distinct contributors, not only the final one. Pending video is an explicit intermediate state; F09 supplies a contributor greeting upload action. `canUploadVideo` is true only for a contributor while no video is attached; the owner cannot upload. Before a contributor uploads, the recipient sees a pending greeting and can refresh. The demo requires a contributor to upload a greeting; no video is fabricated at server startup. A completion notification opens the gift resource to show updated video state.
+Gift reveal: `{"id":"9","wishItemId":"12","wishName":"Demo book","recipientId":"3","canUploadVideo":false,"completedAt":"2026-12-07T19:00:00Z","contributors":[{"id":"2","username":"sara","displayName":"Sara"}],"videoStatus":"PENDING"}`. Once ready, videoStatus READY and `"video":{"id":"6","url":"/api/media/6","contentType":"video/mp4","byteSize":102400,"durationSeconds":10}`. Include all distinct contributors, not only the final one. The JavaFX recipient view offers one bundled greeting as soon as an authorized completed gift loads. Playback requires no contributor upload. The existing server media fields and optional endpoints remain compatible with older clients and previously attached private media.
 
-Video limits/formats are team assumptions. Implemented validation accepts nonfragmented, self-contained MP4 with H.264 video (maximum 4096 pixels per dimension), optional AAC audio, valid bounded sample/chunk tables and positive duration up to 60 seconds (metadata rounded up to whole seconds). Wrong Content-Type returns 415 UNSUPPORTED_MEDIA_TYPE; malformed/unsupported MP4 bytes return 400 INVALID_VIDEO; oversize returns 413. Container validation is not full decoder verification: playback also depends on JavaFX/platform codecs. F09 validates actual MP4 bytes and duration server-side (not just extension/MIME), uses generated storage names outside public/static roots, writes to temp then atomically installs file/DB metadata, cleans failed/orphan uploads, and enforces access on every read. Never accept filesystem paths/remote video URLs from clients. A second video upload → 409 VIDEO_ALREADY_SET; no overwriting in v1. Media metadata is stored in MySQL, bytes in server-owned storage configured by IWISH_MEDIA_DIR (default data/media). Keep that directory private, persistent and backed up together with MySQL. Startup does not create gift/completion/notification records. No arbitrary media upload endpoint. No HTTP Range support promised yet; JavaFX clients download the authorized complete file using HttpClient to a temporary local file, play its URI with JavaFX Media, then delete it on close. Never put the bearer token in the media URL. Media handlers use a separate streaming size limit, not HttpRequests.jsonObject.
+Video limits/formats are team assumptions. Implemented validation accepts nonfragmented, self-contained MP4 with H.264 video (maximum 4096 pixels per dimension), optional AAC audio, valid bounded sample/chunk tables and positive duration up to 60 seconds (metadata rounded up to whole seconds). Wrong Content-Type returns 415 UNSUPPORTED_MEDIA_TYPE; malformed/unsupported MP4 bytes return 400 INVALID_VIDEO; oversize returns 413. Container validation is not full decoder verification: playback also depends on JavaFX/platform codecs. F09 validates actual MP4 bytes and duration server-side (not just extension/MIME), uses generated storage names outside public/static roots, writes to temp then atomically installs file/DB metadata, cleans failed/orphan uploads, and enforces access on every read. Never accept filesystem paths/remote video URLs from clients. A second video upload → 409 VIDEO_ALREADY_SET; no overwriting in v1. Media metadata is stored in MySQL, bytes in server-owned storage configured by IWISH_MEDIA_DIR (default data/media). Keep that directory private, persistent and backed up together with MySQL. Startup does not create gift/completion/notification records. No arbitrary media upload endpoint. The legacy download endpoint streams the complete authorized file. HTTP Range is outside the endpoint contract. Never put the bearer token in the media URL. Media handlers use a separate streaming size limit, not HttpRequests.jsonObject.
 
 ## Chat and saved history (F10/F11/F12, contract only)
 

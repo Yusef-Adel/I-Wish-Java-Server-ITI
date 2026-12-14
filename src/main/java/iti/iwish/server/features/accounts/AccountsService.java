@@ -71,7 +71,7 @@ public class AccountsService {
 
     private static void password(String value) {
         int length = value.codePointCount(0, value.length());
-        if (length < 12 || length > 128) throw invalid("password must contain 12–128 characters.");
+        if (length < 8 || length > 128) throw invalid("password must contain 8–128 characters.");
     }
 
     private static ApiException invalidLogin() { return new ApiException(401, "UNAUTHENTICATED", "Username or password is incorrect."); }

@@ -4,11 +4,11 @@
 
 ## What is implemented
 
-F01: registration, username login, current user, logout and authenticated exact-username lookup; atomic default wishlist creation; salted PBKDF2 password hashes and SHA-256-hashed opaque 24-hour sessions. Client tokens stay in memory for one server origin and clear on logout, origin change, expiry or a matching request's 401. A delayed old login/401 cannot replace or clear a newer session.
+F01: registration, username login, current user, logout and authenticated exact-username lookup; salted PBKDF2 password hashes and SHA-256-hashed opaque 24-hour sessions. Client tokens stay in memory for one server origin and clear on logout, origin change, expiry or a matching request's 401. A delayed old login/401 cannot replace or clear a newer session.
 
-F09: stored notification inbox/read state, completed gift with every distinct contributor, pending/ready greeting, contributor-only first-wins MP4 upload, private media download and JavaFX playback with cleanup. Pending video is visible honestly; a contributor must attach a greeting before the recipient can play it. See [F09 operation and manual dev fixture](F09_GIFT_REVEAL.md).
+F09: stored notification inbox and read state, completed gift with every distinct contributor, and one bundled greeting offered to the recipient without an upload. The server retains its existing optional private media endpoints for compatibility. See [F09 operation and manual dev fixture](F09_GIFT_REVEAL.md).
 
-No schema migration, new framework, sibling Maven dependency or client JDBC is introduced. `database/schema.sql` remains the installed v1 baseline. F02–F08 and F10–F12 remain with their owners; F09 does not create funding/completion events.
+The birth-date migration adds a nullable database column. `database/schema.sql` remains the installed v1 baseline. Both applications build independently and only the server uses JDBC. F02–F08 and F10–F12 remain with their owners; F09 does not create funding/completion events.
 
 ## Server: protect and register your feature
 
@@ -53,7 +53,7 @@ Never obtain token and origin in separate reads, persist a token, or put it in a
 
 | Owner | Integration point |
 | --- | --- |
-| Rokaya F02–F05 | Registration already creates one ACTIVE default wishlist; reuse it. User lookup is exact username and returns public summaries. Use the session actor and enforce current friendships server-side. |
+| Rokaya F02–F05 | Registration leaves the user without a wishlist. F04 owns the empty state and can create or reopen the list when the user adds the first item. User lookup is exact username and returns public summaries. Use the session actor and enforce current friendships server-side. |
 | Ramez F06–F08 | F09 consumes existing gift_completions, contributions, contribution_requests and notifications relationships. Atomically create one completion per wish and one GIFT_RECEIVED notice for owner plus GIFT_FUNDED notice per distinct contributor. Keep trigger_request_id. Do not regenerate notices on GET. F09 owns inbox reads, mark-read and video attachment; F08 owns event creation. |
 | Soliman F10–F12 | Reuse the session and application shell. Poll only while the screen is open. Keep secret chat tied to one wish item and hidden from its owner; save history and recheck friendship each request. |
 
