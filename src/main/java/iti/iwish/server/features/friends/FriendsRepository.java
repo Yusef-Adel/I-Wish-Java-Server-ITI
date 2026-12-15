@@ -260,7 +260,7 @@ public class FriendsRepository {
                     (? = 'incoming' AND f.requested_by <> ?)
                   )
                   AND f.id > ?
-                  AND f.status IN ('PENDING', 'ACCEPTED', 'DECLINED')
+                  AND f.status = 'PENDING'
                 ORDER BY f.id ASC
                 LIMIT ?
                 """;
