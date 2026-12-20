@@ -23,15 +23,9 @@ public class FriendsService {
             boolean created
     ) {}
 
-    public record Page(
-            List<Friend> items,
-            String nextAfterId
-    ) {}
+    public record Page(List<Friend> items, String nextAfterId, long totalCount) {}
 
-    public record RequestPage(
-            List<Friendship> items,
-            String nextAfterId
-    ) {}
+    public record RequestPage(List<Friendship> items, String nextAfterId, long totalCount) {}
 
     public SendResult sendFriendRequest(
             long actorId,
@@ -153,6 +147,8 @@ public class FriendsService {
             );
         }
 
+        long totalCount = repository.countRequests(actorId, direction);
+
         List<Friendship> rows = repository.findRequests(
                 actorId,
                 direction,
@@ -170,7 +166,7 @@ public class FriendsService {
                 ? items.getLast().id()
                 : null;
 
-        return new RequestPage(items, nextAfterId);
+        return new RequestPage(items, nextAfterId, totalCount);
     }
 
     public Friendship getRequest(
@@ -296,11 +292,7 @@ public class FriendsService {
         return false;
     }
 
-    public Page listFriends(
-            long actorId,
-            long afterId,
-            int limit
-    ) throws SQLException {
+    public Page listFriends(long actorId, long afterId, int limit, String usernameSearch) throws SQLException {
         if (afterId < 0 || limit < 1 || limit > 100) {
             throw new ApiException(
                     400,
@@ -309,10 +301,15 @@ public class FriendsService {
             );
         }
 
+        String search = usernameSearch == null ? "" : usernameSearch.trim();
+
+        long totalCount = repository.countFriends(actorId);
+
         List<Friend> rows = repository.findFriends(
                 actorId,
                 afterId,
-                limit + 1
+                limit + 1,
+                search
         );
 
         boolean hasMore = rows.size() > limit;
@@ -325,8 +322,18 @@ public class FriendsService {
                 ? items.getLast().id()
                 : null;
 
-        return new Page(items, nextAfterId);
+        return new Page(items, nextAfterId, totalCount);
     }
+    
+        public List<FriendsRepository.UserSearchResult> searchUsers(long actorId, String usernameSearch) throws SQLException {
+            String search = usernameSearch == null ? "" : usernameSearch.trim();
+
+            if (search.isEmpty()) {
+                return List.of();
+            }
+
+            return repository.searchUsers(actorId, search);
+        }
 
     public void cancelRequest(
             long actorId,

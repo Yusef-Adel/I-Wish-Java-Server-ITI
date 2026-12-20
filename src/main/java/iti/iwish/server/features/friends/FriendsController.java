@@ -104,6 +104,25 @@ public class FriendsController {
 
             service.cancelRequest(user, requestId);
             HttpResponses.send(exchange, 204, null);
+        }).add("GET", "/api/friends/search", exchange -> {
+            long user = SessionService.requireUser(exchange);
+            Map<String, String> query = query(exchange);
+
+            if (query.containsKey("afterId") || query.containsKey("limit")) {
+                throw invalidQuery();
+            }
+
+            String search = query.getOrDefault("search", "");
+
+            if (search.length() > 32) {
+                throw invalidQuery();
+            }
+
+            HttpResponses.send(
+                    exchange,
+                    200,
+                    service.searchUsers(user, search)
+            );
         }).add("GET", "/api/friends", exchange -> {
             long user = SessionService.requireUser(exchange);
             Map<String, String> query = query(exchange);
@@ -122,10 +141,16 @@ public class FriendsController {
                     100
             );
 
+            String search = query.getOrDefault("search", "");
+
+            if (search.length() > 32) {
+                throw invalidQuery();
+            }
+
             HttpResponses.send(
                     exchange,
                     200,
-                    service.listFriends(user, afterId, limit)
+                    service.listFriends(user, afterId, limit, search)
             );
         }).add("DELETE", "/api/friends/{friendUserId}", exchange -> {
             long user = SessionService.requireUser(exchange);
@@ -215,7 +240,8 @@ public class FriendsController {
                         StandardCharsets.UTF_8
                 );
 
-                if ((!key.equals("afterId") && !key.equals("limit"))
+                if ((!key.equals("afterId") && !key.equals("limit")
+                        && !key.equals("search"))
                         || result.putIfAbsent(key, value) != null) {
                     throw invalidQuery();
                 }
