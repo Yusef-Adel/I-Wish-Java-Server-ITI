@@ -12,7 +12,7 @@ import java.sql.SQLException;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Opening, listing and reading direct conversations (F10). The caller always comes from the session. */
+/** Opening, joining, listing and reading conversations (F10, F11). The caller always comes from the session. */
 public class ConversationService {
 
     private final ConversationRepository conversations;
@@ -35,15 +35,26 @@ public class ConversationService {
         return DuplicateSafe.transaction(db -> findOrCreateDirect(db, actor, friendId));
     }
 
+    /**
+     * One secret chat per wish item. The first friend creates it (201); later friends join it (200).
+     * The owner can never create, join or see it.
+     */
+    public SaveResult<Conversation> joinSecret(long actor, long wishItemId) throws SQLException {
+        return DuplicateSafe.transaction(db -> findOrJoinSecret(db, actor, wishItemId));
+    }
+
     public Page<Conversation> list(long actor, long afterId, int limit) throws SQLException {
         return Database.transaction(db ->
-                Page.of(conversations.listDirect(db, actor, afterId, limit + 1), limit, Conversation::id));
+                Page.of(conversations.listVisible(db, actor, afterId, limit + 1), limit, Conversation::id));
     }
 
     public Conversation get(long actor, long conversationId) throws SQLException {
         return Database.transaction(db -> {
             Membership membership = access.requireAccess(db, actor, conversationId, false);
-            return toDirect(conversationId, friendOf(db, actor, membership));
+            return switch (membership.kind()) {
+                case DIRECT -> toDirect(conversationId, friendOf(db, actor, membership));
+                case SECRET -> toSecret(conversationId, membership.wishItemId());
+            };
         });
     }
 
@@ -56,11 +67,25 @@ public class ConversationService {
         return SaveResult.created(toDirect(newId, friend));
     }
 
+    private SaveResult<Conversation> findOrJoinSecret(Connection db, long actor, long wishItemId) throws SQLException {
+        access.requireSecretChatAllowed(db, actor, wishItemId, true);
+        Optional<Long> existingId = conversations.findSecretId(db, wishItemId);
+        if (existingId.isEmpty()) {
+            return SaveResult.created(toSecret(conversations.createSecret(db, wishItemId, actor), wishItemId));
+        }
+        conversations.addMemberIfMissing(db, existingId.get(), actor);
+        return SaveResult.existing(toSecret(existingId.get(), wishItemId));
+    }
+
     private ChatUser friendOf(Connection db, long actor, Membership membership) throws SQLException {
         return users.findById(db, membership.otherUserId(actor)).orElseThrow();
     }
 
     private static Conversation toDirect(long id, ChatUser friend) {
         return Conversation.direct(Long.toString(id), friend);
+    }
+
+    private static Conversation toSecret(long id, long wishItemId) {
+        return Conversation.secret(Long.toString(id), Long.toString(wishItemId));
     }
 }

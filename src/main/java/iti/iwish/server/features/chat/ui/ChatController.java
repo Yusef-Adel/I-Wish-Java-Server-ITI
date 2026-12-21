@@ -17,9 +17,8 @@ import java.sql.SQLException;
 import java.util.Objects;
 
 /**
- * HTTP routes for direct chat (F10) and saved history (F12).
+ * HTTP routes for chat: direct (F10), secret per wish item (F11) and saved history (F12).
  * Each route: who is calling (session), what they sent (parser), then one service call and the response.
- * POST /api/wish-items/{id}/secret-conversation (F11) is added by the secret chat branch.
  */
 public final class ChatController {
 
@@ -41,13 +40,22 @@ public final class ChatController {
                 .add("GET", "/api/conversations/{id}", this::getConversation)
                 .add("GET", "/api/conversations/{id}/messages", this::listMessages)
                 .add("POST", "/api/conversations/{id}/messages", this::sendMessage)
-                .add("GET", "/api/conversations/{id}/messages/{messageId}", this::getMessage);
+                .add("GET", "/api/conversations/{id}/messages/{messageId}", this::getMessage)
+                .add("POST", "/api/wish-items/{id}/secret-conversation", this::joinSecret);
     }
 
     private void openDirect(HttpExchange exchange) throws IOException, SQLException {
         long actor = SessionService.requireUser(exchange);
         long friendId = ChatRequestParser.friendUserId(exchange);
         SaveResult<Conversation> result = conversations.openDirect(actor, friendId);
+        respondSaved(exchange, result, "/api/conversations/" + result.value().id());
+    }
+
+    private void joinSecret(HttpExchange exchange) throws IOException, SQLException {
+        long actor = SessionService.requireUser(exchange);
+        long wishItemId = ChatRequestParser.wishItemId(exchange);
+        ChatRequestParser.emptyBody(exchange);
+        SaveResult<Conversation> result = conversations.joinSecret(actor, wishItemId);
         respondSaved(exchange, result, "/api/conversations/" + result.value().id());
     }
 

@@ -30,6 +30,7 @@ final class ChatRequestParser {
     private static final int DEFAULT_LIMIT = 50;
     private static final int MAX_LIMIT = 100;
     private static final int CONVERSATION_ID_SEGMENT = 3;  // /api/conversations/{id}
+    private static final int WISH_ITEM_ID_SEGMENT = 3;     // /api/wish-items/{id}/secret-conversation
     private static final int MESSAGE_ID_SEGMENT = 5;       // /api/conversations/{id}/messages/{messageId}
 
     private ChatRequestParser() {}
@@ -40,6 +41,15 @@ final class ChatRequestParser {
 
     static long messageId(HttpExchange exchange) {
         return Router.id(exchange, MESSAGE_ID_SEGMENT);
+    }
+
+    static long wishItemId(HttpExchange exchange) {
+        return Router.id(exchange, WISH_ITEM_ID_SEGMENT);
+    }
+
+    /** Body {} (secret chat join takes no fields). */
+    static void emptyBody(HttpExchange exchange) throws IOException {
+        jsonBody(exchange, Set.of());
     }
 
     /** Body {"friendUserId":"3"}. */
