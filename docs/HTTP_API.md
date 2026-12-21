@@ -12,6 +12,15 @@ Authoritative for both independent repositories. Development source: **Dev** in 
 | Contract only, not registered | Catalog, contributions, completion and contributor notifications | F06–F08 Ramez |
 | Implemented in F01/F09 feature branch | Inbox/read state, recipient gift reveal and contributor MP4 upload/private download | F09 Youssef |
 | Implemented | Direct and secret item conversations, messages, persisted history and Seen | F10–F12 Soliman |
+| Implemented in home dashboard feature branch | Authenticated home summary and private search | Home dashboard |
+
+### Home dashboard
+
+`GET /api/me/home` requires a bearer session. Optional `q` is one URL-encoded, trimmed string of at most 80 Unicode code points; duplicate or unknown parameters and malformed encoding return 400. Blank or absent `q` returns no search results. Other methods return 405.
+
+Response: `{"displayName":"Sara","wishCount":2,"upcomingBirthdayCount":1,"giftsInProgressCount":1,"birthdays":[{"id":"3","displayName":"Omar","daysUntil":5}],"giftsInProgress":[{"wishItemId":"7","name":"Camera","recipientId":"3","recipientName":"Omar","imageUrl":null,"fundedAmount":"25.00","targetAmount":"100.00","currency":"EGP"}],"recentActivity":[{"kind":"GIFT_RECEIVED","text":"Your gift is ready","createdAt":"2026-12-21T12:00:00Z","giftId":"9"}],"searchResults":[{"kind":"FRIEND","id":"3","label":"Omar","detail":"omar"}]}`.
+
+`wishCount` counts non-removed entries on the actor's active wishlist. `upcomingBirthdayCount` counts accepted friends with birthdays in the next 30 days inclusive; the response reveals only `daysUntil`, observing February 29 on February 28 in non-leap years. `giftsInProgressCount` counts distinct active friend wishes with a contribution from the actor and a currently accepted friendship. Each count is computed independently of its list limit. Birthday and gift lists contain at most 100 entries; use their counts to detect truncation. Birthday order is days until birthday then numeric user ID. Gift order is the actor's latest contribution time then wish ID, descending. The gift total includes all contributions but reveals no contributor identities. Recent activity has at most 10 rows: the actor's notifications, accepted friendship events, outgoing contributions and incoming direct messages from currently accepted friends. It excludes other contributors' activity and all secret chat. Search returns at most 20 own nonremoved catalog wishes and accepted friends by case-insensitive literal substring of name or username. The result `kind` is `WISH` or `FRIEND`; `detail` is wishlist title or friend username.
 
 An unimplemented route returns 404, not a fake success or an authentication response. F01/F09 are pending review in paired feature PRs; Dev gains them only after merge. F08 still creates completion/notification records; F09 reads those records and attaches videos. See [integration guide](F01_F09_INTEGRATION.md).
 
