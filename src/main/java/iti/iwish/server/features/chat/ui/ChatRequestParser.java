@@ -52,6 +52,12 @@ final class ChatRequestParser {
         jsonBody(exchange, Set.of());
     }
 
+    /** Body {"lastReadMessageId":"19"}. */
+    static long lastReadMessageId(HttpExchange exchange) throws IOException {
+        JsonObject body = jsonBody(exchange, Set.of("lastReadMessageId"));
+        return idField(body, "lastReadMessageId");
+    }
+
     /** Body {"friendUserId":"3"}. */
     static long friendUserId(HttpExchange exchange) throws IOException {
         JsonObject body = jsonBody(exchange, Set.of("friendUserId"));
