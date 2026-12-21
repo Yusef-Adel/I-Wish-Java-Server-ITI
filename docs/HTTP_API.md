@@ -11,7 +11,7 @@ Authoritative for both independent repositories. Development source: **Dev** in 
 | Contract only, not registered | Friends, requests, own/friend wishlists | F02–F05 Rokaya |
 | Contract only, not registered | Catalog, contributions, completion and contributor notifications | F06–F08 Ramez |
 | Implemented in F01/F09 feature branch | Inbox/read state, recipient gift reveal and contributor MP4 upload/private download | F09 Youssef |
-| Implemented | Direct and secret item conversations, messages and persisted history | F10–F12 Soliman |
+| Implemented | Direct and secret item conversations, messages, persisted history and Seen | F10–F12 Soliman |
 
 An unimplemented route returns 404, not a fake success or an authentication response. F01/F09 are pending review in paired feature PRs; Dev gains them only after merge. F08 still creates completion/notification records; F09 reads those records and attaches videos. See [integration guide](F01_F09_INTEGRATION.md).
 
@@ -184,8 +184,12 @@ HTTP polling for the demo; no WebSocket server required. Every endpoint requires
 | GET `/api/conversations/{id}/messages` | same authorization; afterId/limit | 200 message list, ascending ID |
 | GET `/api/conversations/{id}/messages/{messageId}` | same authorization | 200 message |
 | POST `/api/conversations/{id}/messages` | `{"clientMessageId":"<UUID>","body":"Shall we get this one?"}` | 201 message; Location `/api/conversations/15/messages/19` |
+| POST `/api/conversations/{id}/read` | `{"lastReadMessageId":"19"}`; same authorization; message must be in the conversation; never moves backwards | 204 |
+| GET `/api/conversations/{id}/messages/{messageId}/seen` | same authorization; only the message's sender (others 403) | 200 `{"seenBy":[user],"notSeenBy":[user]}`, all other members |
 
 Secret chat (F11, `features/chat`): unknown/removed item or deleted list 404, the owner 403, not an accepted friend of the owner 403. The first eligible friend creates the item's conversation (201); later friends join it (200). GET `/api/conversations` lists both kinds.
+
+Seen needs `database/migrations/004_message_seen.sql`.
 
 Direct-chat implementation decisions (F10/F12, `features/chat`): a caller who is not a member of a conversation gets 404 NOT_FOUND on every conversation/message route, so private conversations are not revealed; a member whose direct friendship is no longer ACCEPTED gets 403 FORBIDDEN, and the history stays saved for re-friending. `POST /api/conversations/direct` answers 403 for anyone who is not a current accepted friend (pending, declined, removed or unknown user alike) and 400 for the caller's own ID. `GET /api/conversations` lists DIRECT conversations whose friendship is currently ACCEPTED. Message bodies may contain line breaks and tabs but no other control characters. Opening and sending are race-safe: concurrent opens return one conversation (one 201, the rest 200) and concurrent identical sends return one message.
 

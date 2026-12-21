@@ -32,12 +32,12 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Secret chat per wish item (F11) against a real MySQL test database.
- * Opt in with IWISH_DB_INTEGRATION=true; needs schema.sql plus migrations/002_user_birth_date.sql.
+ * Secret chat per wish item (F11) and "Seen" (migration 002) against a real MySQL test database.
+ * Opt in with IWISH_DB_INTEGRATION=true; needs schema.sql plus migrations/002_user_birth_date.sql, 003-wish-item-priority.sql and 004_message_seen.sql.
  * Creates fictional users and one wish item, then deletes exactly its own rows.
  */
 @EnabledIfEnvironmentVariable(named = "IWISH_DB_INTEGRATION", matches = "true")
-class SecretChatIntegrationTest {
+class SecretChatAndSeenIntegrationTest {
     private HttpServer server;
     private ExecutorService executor;
     private HttpClient client;
@@ -149,6 +149,29 @@ class SecretChatIntegrationTest {
         assertEquals(Long.toString(owner), json(direct).getAsJsonObject("friend").get("id").getAsString());
     }
 
+    @Test void seenShowsWhoReadAndOnlyTheSenderCanAsk() throws Exception {
+        String id = json(joinSecret(saraToken, wishItem)).get("id").getAsString();
+        joinSecret(omarToken, wishItem);
+        String first = json(sendMessage(saraToken, id, "first")).get("id").getAsString();
+        String second = json(sendMessage(saraToken, id, "second")).get("id").getAsString();
+        String seenPath = "/api/conversations/" + id + "/messages/" + second + "/seen";
+
+        JsonObject before = json(get(seenPath, saraToken));
+        assertEquals(0, before.getAsJsonArray("seenBy").size());
+        assertEquals(Long.toString(omar), before.getAsJsonArray("notSeenBy").get(0).getAsJsonObject().get("id").getAsString());
+
+        assertEquals(204, markRead(omarToken, id, second).statusCode());
+        assertEquals(204, markRead(omarToken, id, first).statusCode(), "older id is accepted but changes nothing");
+        JsonObject after = json(get(seenPath, saraToken));
+        assertEquals(Long.toString(omar), after.getAsJsonArray("seenBy").get(0).getAsJsonObject().get("id").getAsString());
+        assertEquals(0, after.getAsJsonArray("notSeenBy").size());
+
+        assertEquals(403, get(seenPath, omarToken).statusCode(), "only the sender");
+        assertEquals(404, get(seenPath, ownerToken).statusCode(), "not a member");
+        assertEquals(404, markRead(omarToken, id, "999999999999").statusCode(), "unknown message");
+        assertEquals(400, post("/api/conversations/" + id + "/read", omarToken, "{\"lastReadMessageId\":19}").statusCode());
+    }
+
     @Test void simultaneousJoinsMakeOneSecretChatWithBothFriends() throws Exception {
         List<CompletableFuture<HttpResponse<String>>> requests = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
@@ -203,6 +226,18 @@ class SecretChatIntegrationTest {
         assertEquals(200, get("/api/conversations/" + id + "/messages", saraToken).statusCode(), "re-friending restores access");
     }
 
+    @Test void readAndSeenWorkInDirectChats() throws Exception {
+        String id = json(post("/api/conversations/direct", saraToken, "{\"friendUserId\":\"" + owner + "\"}")).get("id").getAsString();
+        String message = json(sendMessage(saraToken, id, "hi")).get("id").getAsString();
+        String seenPath = "/api/conversations/" + id + "/messages/" + message + "/seen";
+        assertEquals(1, json(get(seenPath, saraToken)).getAsJsonArray("notSeenBy").size());
+        assertEquals(204, markRead(ownerToken, id, message).statusCode());
+        assertEquals("Nour Owner", json(get(seenPath, saraToken)).getAsJsonArray("seenBy").get(0).getAsJsonObject()
+                .get("displayName").getAsString());
+        assertEquals(403, get(seenPath, ownerToken).statusCode(), "only the sender");
+        assertEquals(400, get(seenPath + "?x=1", saraToken).statusCode());
+    }
+
     private HttpResponse<String> joinSecret(String token, long itemId) throws Exception {
         return post("/api/wish-items/" + itemId + "/secret-conversation", token, "{}");
     }
@@ -210,6 +245,10 @@ class SecretChatIntegrationTest {
     private HttpResponse<String> sendMessage(String token, String conversationId, String body) throws Exception {
         return post("/api/conversations/" + conversationId + "/messages", token,
                 "{\"clientMessageId\":\"" + UUID.randomUUID() + "\",\"body\":\"" + body + "\"}");
+    }
+
+    private HttpResponse<String> markRead(String token, String conversationId, String messageId) throws Exception {
+        return post("/api/conversations/" + conversationId + "/read", token, "{\"lastReadMessageId\":\"" + messageId + "\"}");
     }
 
     private long user(Connection db, String username, String displayName) throws SQLException {
