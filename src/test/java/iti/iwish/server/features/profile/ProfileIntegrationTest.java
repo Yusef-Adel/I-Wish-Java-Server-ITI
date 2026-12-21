@@ -50,10 +50,20 @@ class ProfileIntegrationTest {
         server.createContext("/", router); server.start();
         origin = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
         client = HttpClient.newHttpClient();
-        var created = request("POST", "/api/accounts", "{\"username\":\"" + username
-                + "\",\"email\":\"" + username + "@example.test\",\"displayName\":\"Sara\",\"password\":\"" + OLD + "\"}", null);
-        assertEquals(201, created.statusCode(), created.body());
-        id = json(created).get("id").getAsLong();
+        try (var connection = Database.openConnection();
+             var query = connection.prepareStatement(
+                 "INSERT INTO users(username,email,display_name,password_hash,birth_date) VALUES (?,?,?,?,NULL)",
+                 java.sql.Statement.RETURN_GENERATED_KEYS)) {
+            query.setString(1, username);
+            query.setString(2, username + "@example.test");
+            query.setString(3, "Sara");
+            query.setString(4, iti.iwish.server.features.accounts.PasswordHasher.hash(OLD));
+            query.executeUpdate();
+            try (var keys = query.getGeneratedKeys()) {
+                assertTrue(keys.next());
+                id = keys.getLong(1);
+            }
+        }
     }
 
     @AfterEach void stop() throws Exception {
