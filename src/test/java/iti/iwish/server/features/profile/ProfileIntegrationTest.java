@@ -15,6 +15,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.Base64;
@@ -111,6 +112,26 @@ class ProfileIntegrationTest {
         var oldLogin = request("POST", "/api/sessions", "{\"username\":\"" + username + "\",\"password\":\"" + OLD + "\"}", null);
         assertEquals(401, oldLogin.statusCode());
         assertEquals(200, request("GET", "/api/me/profile", null, login(NEW)).statusCode());
+    }
+
+    @Test void photoCheckRejectsEitherHalfNullAndAcceptsValidPhoto() throws Exception {
+        try (var connection = Database.openConnection()) {
+            try (var update = connection.prepareStatement(
+                    "UPDATE users SET profile_photo=?, profile_photo_type=? WHERE id=?")) {
+                update.setBytes(1, new byte[] {1});
+                update.setNull(2, java.sql.Types.VARCHAR);
+                update.setLong(3, id);
+                assertThrows(SQLException.class, update::executeUpdate);
+
+                update.setNull(1, java.sql.Types.BLOB);
+                update.setString(2, "image/jpeg");
+                assertThrows(SQLException.class, update::executeUpdate);
+
+                update.setBytes(1, new byte[] {1});
+                update.setString(2, "image/jpeg");
+                assertEquals(1, update.executeUpdate());
+            }
+        }
     }
 
     @Test void simultaneousOldPasswordLoginCannotLeaveAUsableSession() throws Exception {
