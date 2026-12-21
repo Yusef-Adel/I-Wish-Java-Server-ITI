@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer;
 import iti.iwish.server.common.http.Router;
 import iti.iwish.server.features.accounts.AccountsController;
 import iti.iwish.server.features.accounts.AccountsService;
+import iti.iwish.server.features.chat.ui.ChatController;
 import iti.iwish.server.features.gifts.GiftsController;
 import iti.iwish.server.features.notifications.NotificationsController;
 import iti.iwish.server.features.health.ReadinessController;
@@ -11,6 +12,8 @@ import iti.iwish.server.features.health.HealthController;
 import iti.iwish.server.features.health.HealthService;
 import iti.iwish.server.features.friends.FriendsController;
 import iti.iwish.server.features.friends.FriendsService;
+import iti.iwish.server.features.personal_wish_list.WishlistController;
+import iti.iwish.server.features.profile.ProfileController;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.concurrent.CountDownLatch;
@@ -51,10 +54,12 @@ public class ServerApplication {
         new NotificationsController().registerRoutes(router);
         new GiftsController().registerRoutes(router);
         new ContributionsController().registerRoutes(router);
-
-
         new FriendsController(new FriendsService()).registerRoutes(router);
-
+        new CatalogController(new CatalogService(new CatalogRepository())).registerRoutes(router);
+        new WishlistController().registerRoutes(router); 
+        new ProfileController().registerRoutes(router);
+        new iti.iwish.server.features.home.HomeController().registerRoutes(router);
+        new ChatController().registerRoutes(router);
         server.createContext("/", router);
         return server;
     }

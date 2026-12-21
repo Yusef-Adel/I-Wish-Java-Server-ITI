@@ -11,7 +11,17 @@ Authoritative for both independent repositories. Development source: **Dev** in 
 | Contract only, not registered | Friends, requests, own/friend wishlists | F02–F05 Rokaya |
 | Contract only, not registered | Catalog, contributions, completion and contributor notifications | F06–F08 Ramez |
 | Implemented in F01/F09 feature branch | Inbox/read state, recipient gift reveal and contributor MP4 upload/private download | F09 Youssef |
-| Contract only, not registered | Direct/secret conversations, messages and persisted history | F10–F12 Soliman |
+| Implemented | Direct and secret item conversations, messages, persisted history and Seen | F10–F12 Soliman |
+| Proposed in profile feature branch | Owner profile settings, private photo and password change | Account settings |
+| Implemented in home dashboard feature branch | Authenticated home summary and private search | Home dashboard |
+
+### Home dashboard
+
+`GET /api/me/home` requires a bearer session. Optional `q` is one URL-encoded, trimmed string of at most 80 Unicode code points; duplicate or unknown parameters and malformed encoding return 400. Blank or absent `q` returns no search results. Other methods return 405.
+
+Response: `{"displayName":"Sara","wishCount":2,"upcomingBirthdayCount":1,"giftsInProgressCount":1,"birthdays":[{"id":"3","displayName":"Omar","daysUntil":5}],"giftsInProgress":[{"wishItemId":"7","name":"Camera","recipientId":"3","recipientName":"Omar","imageUrl":null,"fundedAmount":"25.00","targetAmount":"100.00","currency":"EGP"}],"recentActivity":[{"kind":"GIFT_RECEIVED","text":"Your gift is ready","createdAt":"2026-12-21T12:00:00Z","giftId":"9"}],"searchResults":[{"kind":"FRIEND","id":"3","label":"Omar","detail":"omar"}]}`.
+
+`wishCount` counts non-removed entries on the actor's active wishlist. `upcomingBirthdayCount` counts accepted friends with birthdays in the next 30 days inclusive; the response reveals only `daysUntil`, observing February 29 on February 28 in non-leap years. `giftsInProgressCount` counts distinct active friend wishes with a contribution from the actor and a currently accepted friendship. Each count is computed independently of its list limit. Birthday and gift lists contain at most 100 entries; use their counts to detect truncation. Birthday order is days until birthday then numeric user ID. Gift order is the actor's latest contribution time then wish ID, descending. The gift total includes all contributions but reveals no contributor identities. Recent activity has at most 10 rows: the actor's notifications, accepted friendship events, outgoing contributions and incoming direct messages from currently accepted friends. It excludes other contributors' activity and all secret chat. Search returns at most 20 own nonremoved catalog wishes and accepted friends by case-insensitive literal substring of name or username. The result `kind` is `WISH` or `FRIEND`; `detail` is wishlist title or friend username.
 
 An unimplemented route returns 404, not a fake success or an authentication response. F01/F09 are pending review in paired feature PRs; Dev gains them only after merge. F08 still creates completion/notification records; F09 reads those records and attaches videos. See [integration guide](F01_F09_INTEGRATION.md).
 
@@ -37,8 +47,8 @@ Default origin `http://localhost:9000`; LAN demo binds `IWISH_HTTP_HOST=0.0.0.0`
 | --- | --- |
 | 400 | INVALID_JSON, INVALID_ID, VALIDATION_ERROR, INVALID_QUERY, INVALID_VIDEO |
 | 401 | UNAUTHENTICATED: missing, invalid, expired or revoked bearer; include `WWW-Authenticate: Bearer` |
-| 403 | FORBIDDEN: authenticated user cannot perform action |
-| 404 | NOT_FOUND; also conceal another user's private conversation/media/notification |
+| 403 | FORBIDDEN: authenticated user cannot perform action; INVALID_CURRENT_PASSWORD |
+| 404 | NOT_FOUND, NO_PROFILE_PHOTO; also conceal another user's private conversation/media/notification |
 | 405 | METHOD_NOT_ALLOWED with Allow listing registered methods |
 | 409 | USERNAME_TAKEN, EMAIL_TAKEN, REQUEST_CONFLICT, ALREADY_FRIENDS, WISH_LOCKED, OVERFUNDED, IDEMPOTENCY_CONFLICT, VIDEO_ALREADY_SET |
 | 413 | PAYLOAD_TOO_LARGE |
@@ -60,7 +70,7 @@ Public:
 
 | Method and route | Request | Success |
 | --- | --- | --- |
-| POST `/api/accounts` | `{"username":"sara","email":"sara@example.test","displayName":"Sara","password":"a-long-demo-password"}` | 201 user; Location `/api/me` |
+| POST `/api/accounts` | `{"username":"sara","email":"sara@example.test","displayName":"Sara","password":"a-long-demo-password","birthDate":"2000-02-29"}` | 201 user; Location `/api/me` |
 | POST `/api/sessions` | `{"username":"sara","password":"a-long-demo-password"}` | 201 session below; Location `/api/session` |
 
 Protected:
@@ -71,7 +81,7 @@ Protected:
 | DELETE `/api/session` | none | 204; revoke current token |
 | GET `/api/users?username=sara` | exact normalized username; no list pagination | 200 `{"items":[{"id":"2","username":"sara","displayName":"Sara"}]}` or empty items; never email/hash/session |
 
-User response: `{"id":"2","username":"sara","email":"sara@example.test","displayName":"Sara"}`. Email is returned only for the current user/registration. Password: 8–128 code points, reject larger UTF-8 payloads through the global limit. F01 stores a versioned, salted adaptive hash, e.g. PBKDF2WithHmacSHA256 (600,000 iterations, random 16-byte salt, 32-byte hash); compare using constant-time equality. Never store plaintext or reversible passwords. Invalid login always returns the same 401 message. Rate-limit login before exposing beyond the demo LAN.
+User response: `{"id":"2","username":"sara","email":"sara@example.test","displayName":"Sara"}`. Email is returned only for the current user/registration. Registration requires a `birthDate` string in exact `YYYY-MM-DD` format, a valid calendar date from 1900-01-01 through today; the date is stored in `users.birth_date` after migration 002, but remains absent from registration, login, current-user and directory responses. Existing accounts may have a NULL date and can still log in. Password: 8–128 code points, reject larger UTF-8 payloads through the global limit. F01 stores a versioned, salted adaptive hash, e.g. PBKDF2WithHmacSHA256 (600,000 iterations, random 16-byte salt, 32-byte hash); compare using constant-time equality. Never store plaintext or reversible passwords. Invalid login always returns the same 401 message. Rate-limit login before exposing beyond the demo LAN.
 
 ```json
 {"token":"<43-character base64url opaque token>","expiresAt":"2026-12-08T19:00:00Z","user":{"id":"2","username":"sara","email":"sara@example.test","displayName":"Sara"}}
@@ -80,6 +90,21 @@ User response: `{"id":"2","username":"sara","email":"sara@example.test","display
 Generate 32 random bytes with SecureRandom, encode base64url without padding, persist only SHA-256(token) in sessions.token_hash; expire after 24 hours. This is an opaque session, not JWT. F01 implements `common/auth/SessionService.requireUser(exchange)` returning the DB user ID after expiry/revocation checks, throwing 401 otherwise. This static helper is present and throws SQLException for the central sanitized database error boundary. Every protected feature must call it; never accept `userId`, `ownerId`, `senderId` or `contributorId` from the caller as its identity.
 
 All subsequent protected requests carry `Authorization: Bearer <token>`. Keep the token in client memory tied to the exact server origin; clear it on logout, origin change or 401. ApiClient takes it explicitly and never caches it. Do not put it in URLs, logs, source or preferences. A token from one origin must not be forwarded to another. For tests, create real hashed sessions through controlled fixtures or the registration/login endpoints; never merge a production bypass or an X-User-Id convention.
+
+## Owner profile settings (proposed migration 005)
+
+All routes require a bearer token and accept no query string. The server derives the owner from the session; no route accepts a user ID. Email and username are immutable. Birth date and photo are private to the owner.
+
+| Method and route | Request | Success |
+| --- | --- | --- |
+| GET `/api/me/profile` | none | 200 profile |
+| PUT `/api/me/profile` | exactly `{"displayName":"Sara","phone":null,"birthDate":"2000-02-29"}` | 200 updated profile |
+| GET `/api/me/profile/photo` | none | 200 `{"contentType":"image/jpeg","data":"<base64>"}`; absent → 404 NO_PROFILE_PHOTO |
+| PUT `/api/me/profile/photo` | exactly `{"contentType":"image/jpeg","data":"<base64>"}`; PNG also allowed | 204 |
+| DELETE `/api/me/profile/photo` | none | 204, including when absent |
+| POST `/api/me/profile/password` | exactly `{"currentPassword":"...","newPassword":"..."}` | 204 and every session revoked; wrong current → 403 INVALID_CURRENT_PASSWORD |
+
+Profile: `{"id":"3","username":"sara","email":"sara@example.test","displayName":"Sara","phone":null,"birthDate":null,"hasPhoto":false,"wishCount":0,"friendCount":0,"giftsChippedInCount":0}`. Wish count includes nonremoved items on an active wishlist; friend count includes accepted friendships; gift count includes distinct wish items ever contributed to. Phone trims outer whitespace and blank becomes null; it accepts 7–15 digits and `+() -` separators within 32 characters. Display name trims outer whitespace and accepts 1–80 Unicode code points with no controls. Birth date must be a valid ISO date from 1900-01-01 through today; a legacy null may remain null, but a date cannot be cleared after set. Password length is 8–128 code points. Photo JSON fits the global 65,536-byte limit; decoded photo is at most 45,000 bytes, actual format must match declared JPEG/PNG, dimensions are 1–512 each, and metadata is stripped by re-encoding before storage. Login and password change serialize on the user row; password change revokes all sessions atomically.
 
 ## Friendships and requests (F02/F03, contract only)
 
@@ -92,8 +117,11 @@ All require a session. A single canonical pair row prevents reverse duplicates a
 | GET `/api/friend-requests/{id}` | either participant only | 200 friendship |
 | PUT `/api/friend-requests/{id}` | `{"decision":"ACCEPT"}` or `"DECLINE"`; only recipient of pending request | 200 friendship |
 | DELETE `/api/friend-requests/{id}` | only sender, cancel pending request | 204; transition to REMOVED |
-| GET `/api/friends` | accepted relationships involving current user; pagination by friendship ID | 200 list of `{"id":"7","friend":{"id":"3","username":"omar","displayName":"Omar"}}` |
+| GET `/api/friends` | accepted relationships involving current user; pagination by friendship ID | 200 list of `{"id":"7","friend":{"id":"3","username":"omar","displayName":"Omar","daysUntilBirthday":12}}` |
 | DELETE `/api/friends/{friendUserId}` | either participant | 204; ACCEPTED → REMOVED, preserve history |
+| GET `/api/friends/search?search=...` | search users; birthday countdown is visible only for accepted friends | 200 users with `daysUntilBirthday` integer or null; never a birth date/year |
+
+Friend summaries include nullable `daysUntilBirthday` (0–366) for accepted friends, computed server-side from the date and current day. Search results for strangers, pending requests, and removed relationships return null. The full birth date and birth year are never included in Friends responses. A legacy NULL date returns null; Feb 29 follows `LocalDate.withYear` behavior in non-leap years.
 
 Friendship: `{"id":"7","requester":{"id":"2","username":"sara","displayName":"Sara"},"recipient":{"id":"3","username":"omar","displayName":"Omar"},"status":"PENDING"}`.
 
@@ -171,7 +199,7 @@ Gift reveal: `{"id":"9","wishItemId":"12","wishName":"Demo book","recipientId":"
 
 Video limits/formats are team assumptions. Implemented validation accepts nonfragmented, self-contained MP4 with H.264 video (maximum 4096 pixels per dimension), optional AAC audio, valid bounded sample/chunk tables and positive duration up to 60 seconds (metadata rounded up to whole seconds). Wrong Content-Type returns 415 UNSUPPORTED_MEDIA_TYPE; malformed/unsupported MP4 bytes return 400 INVALID_VIDEO; oversize returns 413. Container validation is not full decoder verification: playback also depends on JavaFX/platform codecs. F09 validates actual MP4 bytes and duration server-side (not just extension/MIME), uses generated storage names outside public/static roots, writes to temp then atomically installs file/DB metadata, cleans failed/orphan uploads, and enforces access on every read. Never accept filesystem paths/remote video URLs from clients. A second video upload → 409 VIDEO_ALREADY_SET; no overwriting in v1. Media metadata is stored in MySQL, bytes in server-owned storage configured by IWISH_MEDIA_DIR (default data/media). Keep that directory private, persistent and backed up together with MySQL. Startup does not create gift/completion/notification records. No arbitrary media upload endpoint. The legacy download endpoint streams the complete authorized file. HTTP Range is outside the endpoint contract. Never put the bearer token in the media URL. Media handlers use a separate streaming size limit, not HttpRequests.jsonObject.
 
-## Chat and saved history (F10/F11/F12, contract only)
+## Chat and saved history (F10–F12 implemented)
 
 HTTP polling for the demo; no WebSocket server required. Every endpoint requires a session and performs current authorization on every read/write (including conversation listings and message history).
 
@@ -184,6 +212,14 @@ HTTP polling for the demo; no WebSocket server required. Every endpoint requires
 | GET `/api/conversations/{id}/messages` | same authorization; afterId/limit | 200 message list, ascending ID |
 | GET `/api/conversations/{id}/messages/{messageId}` | same authorization | 200 message |
 | POST `/api/conversations/{id}/messages` | `{"clientMessageId":"<UUID>","body":"Shall we get this one?"}` | 201 message; Location `/api/conversations/15/messages/19` |
+| POST `/api/conversations/{id}/read` | `{"lastReadMessageId":"19"}`; same authorization; message must be in the conversation; never moves backwards | 204 |
+| GET `/api/conversations/{id}/messages/{messageId}/seen` | same authorization; only the message's sender (others 403) | 200 `{"seenBy":[user],"notSeenBy":[user]}`, all other members |
+
+Secret chat (F11, `features/chat`): unknown/removed item or deleted list 404, the owner 403, not an accepted friend of the owner 403. The first eligible friend creates the item's conversation (201); later friends join it (200). GET `/api/conversations` lists both kinds.
+
+Seen needs `database/migrations/004_message_seen.sql`.
+
+Direct-chat implementation decisions (F10/F12, `features/chat`): a caller who is not a member of a conversation gets 404 NOT_FOUND on every conversation/message route, so private conversations are not revealed; a member whose direct friendship is no longer ACCEPTED gets 403 FORBIDDEN, and the history stays saved for re-friending. `POST /api/conversations/direct` answers 403 for anyone who is not a current accepted friend (pending, declined, removed or unknown user alike) and 400 for the caller's own ID. `GET /api/conversations` lists DIRECT conversations whose friendship is currently ACCEPTED. Message bodies may contain line breaks and tabs but no other control characters. Opening and sending are race-safe: concurrent opens return one conversation (one 201, the rest 200) and concurrent identical sends return one message.
 
 Conversation: direct `{"id":"15","kind":"DIRECT","friend":{"id":"3","username":"omar","displayName":"Omar"}}`; secret `{"id":"16","kind":"SECRET","wishItemId":"12"}`. Secret chat is unique per **wish item**, never a friend-wide group. Direct pair is canonical min/max user IDs. Creation of conversation and initial memberships is atomic.
 

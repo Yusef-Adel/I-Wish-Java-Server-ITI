@@ -36,6 +36,9 @@ jobs:
         run: |
           mysql -h 127.0.0.1 -u root < database/schema.sql
           mysql -h 127.0.0.1 -u root < database/migrations/002_user_birth_date.sql
+          mysql -h 127.0.0.1 -u root < database/migrations/003-wish-item-priority.sql
+          mysql -h 127.0.0.1 -u root < database/migrations/004_message_seen.sql
+          mysql -h 127.0.0.1 -u root < database/migrations/005_user_profile.sql
           mysql -h 127.0.0.1 -u root < database/dev-seed.sql
       - name: Verify with disposable MySQL
         env:

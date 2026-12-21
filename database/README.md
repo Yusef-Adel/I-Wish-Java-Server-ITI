@@ -6,13 +6,20 @@ MySQL **8.0.16+**, including MySQL 8.4; InnoDB, utf8mb4, UTC. CHECK enforcement 
 # initial schema v1
 mysql -u YOUR_ADMIN_USER -p < database/schema.sql
 mysql -u YOUR_ADMIN_USER -p < database/migrations/002_user_birth_date.sql
+mysql -u YOUR_ADMIN_USER -p < database/migrations/003-wish-item-priority.sql
+mysql -u YOUR_ADMIN_USER -p < database/migrations/004_message_seen.sql
+mysql -u YOUR_ADMIN_USER -p < database/migrations/005_user_profile.sql
 # Optional fictional catalog (run once):
 mysql -u YOUR_ADMIN_USER -p < database/dev-seed.sql
 ```
 
 Neither command is run at server startup. The schema creates `iwish` if absent, then deliberately fails on existing tables; it does not silently certify or mutate an old installation. MySQL DDL auto-commits: if installation fails, inspect/fix the cause before continuing; a partial installation has no schema_version marker and readiness fails. Never delete an existing database to make this script pass. Future changes need numbered, reviewed migrations rather than editing an installed v1 in place. Keep this initial script unchanged after the first shared Dev release.
 
-For an existing v1 database, apply only `database/migrations/002_user_birth_date.sql` once as an administrator. It adds nullable `users.birth_date` as a MySQL DATE and records version 2. Existing accounts remain valid with NULL. Registration and profile APIs continue to use their existing fields. Readiness continues checking the compatible v1 installation marker.
+For an existing v1 database, apply only `database/migrations/002_user_birth_date.sql` once as an administrator. It adds nullable `users.birth_date` as a MySQL DATE and records version 2. Existing accounts remain valid with NULL and can still log in. New registration requires a valid `birthDate` string (`YYYY-MM-DD`, 1900-01-01 through today); apply this migration before deploying the signup change. The date is stored privately and does not appear in account, login, profile or directory responses. Readiness continues checking the compatible v1 installation marker.
+
+Then apply `database/migrations/003-wish-item-priority.sql` and `database/migrations/004_message_seen.sql` once each. 004 adds nullable `conversation_members.last_read_message_id` (chat "Seen": a member has seen every message with an id up to this value) and records version 4.
+
+Apply `database/migrations/005_user_profile.sql` once after 004. It adds nullable phone and private profile photo bytes/type to `users`, constrains stored photo type and size, and records version 5. Existing profiles retain their nullable birth date. Apply with an administrator after a backup; do not run DDL from the application.
 
 An administrator separately provisions a password-protected server account, scoped to the server host and `iwish.*`, with SELECT/INSERT/UPDATE/DELETE only (no GRANT/DDL/FILE/global privileges). No account or password is created by this repository. Use a distinct administrative account for setup; do not run the app as root. MySQL credentials exist only on the server. Avoid passwords on command lines.
 
@@ -65,7 +72,7 @@ curl --fail http://localhost:9000/api/ready
 
 The file is trusted shell configuration, not an application dotenv parser. Quote shell-special characters in your local values. On Windows set these environment variables in the terminal/NetBeans run environment; copying the file alone does nothing. Default JDBC URL forces UTC. A custom IWISH_DB_URL must retain `connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true`. MySQL prepared statements and timeouts are configured in Database. Configure TLS in the URL for non-local database transport.
 
-Normal `./mvnw clean verify` needs no MySQL. To run integration checks, first install schema.sql on an **isolated test database/server**, then apply `database/migrations/002_user_birth_date.sql`, then set its IWISH_DB_* environment variables and explicitly opt in:
+Normal `./mvnw clean verify` needs no MySQL. To run integration checks, first install schema.sql on an **isolated test database/server**, then apply `database/migrations/002_user_birth_date.sql`, `003-wish-item-priority.sql`, `004_message_seen.sql` and `005_user_profile.sql` in order, then set its IWISH_DB_* environment variables and explicitly opt in:
 
 ```bash
 IWISH_DB_INTEGRATION=true ./mvnw clean verify

@@ -17,6 +17,11 @@ public class FriendsRepository {
             String status
     ) {}
 
+    public record UserSearchResult(
+            Friend.FriendUser user,
+            String relationshipStatus
+    ) {}
+
     public boolean userExists(Connection connection, long userId)
             throws SQLException {
         String sql = "SELECT 1 FROM users WHERE id = ?";
@@ -30,11 +35,7 @@ public class FriendsRepository {
         }
     }
 
-    public Optional<FriendshipRow> findPairForUpdate(
-            Connection connection,
-            long userLowId,
-            long userHighId
-    ) throws SQLException {
+    public Optional<FriendshipRow> findPairForUpdate(Connection connection, long userLowId, long userHighId) throws SQLException {
         String sql = """
                 SELECT id, user_low_id, user_high_id, requested_by, status
                 FROM friendships
@@ -62,10 +63,7 @@ public class FriendsRepository {
         }
     }
 
-    public Optional<FriendshipRow> findFriendshipRowByIdForUpdate(
-            Connection connection,
-            long friendshipId
-    ) throws SQLException {
+    public Optional<FriendshipRow> findFriendshipRowByIdForUpdate(Connection connection, long friendshipId) throws SQLException {
         String sql = """
                 SELECT id, user_low_id, user_high_id, requested_by, status
                 FROM friendships
@@ -92,12 +90,7 @@ public class FriendsRepository {
         }
     }
 
-    public long createPending(
-            Connection connection,
-            long userLowId,
-            long userHighId,
-            long requestedBy
-    ) throws SQLException {
+    public long createPending(Connection connection, long userLowId, long userHighId, long requestedBy) throws SQLException {
         String sql = """
                 INSERT INTO friendships
                     (user_low_id, user_high_id, requested_by, status)
@@ -123,11 +116,7 @@ public class FriendsRepository {
         }
     }
 
-    public void reopenPending(
-            Connection connection,
-            long friendshipId,
-            long requestedBy
-    ) throws SQLException {
+    public void reopenPending(Connection connection, long friendshipId, long requestedBy) throws SQLException {
         String sql = """
                 UPDATE friendships
                 SET requested_by = ?,
@@ -146,11 +135,7 @@ public class FriendsRepository {
         }
     }
 
-    public void updateStatus(
-            Connection connection,
-            long friendshipId,
-            String status
-    ) throws SQLException {
+    public void updateStatus(Connection connection, long friendshipId, String status) throws SQLException {
         String sql = """
                 UPDATE friendships
                 SET status = ?
@@ -167,17 +152,11 @@ public class FriendsRepository {
         }
     }
 
-    public void removeFriend(
-            Connection connection,
-            long friendshipId
-    ) throws SQLException {
+    public void removeFriend(Connection connection, long friendshipId) throws SQLException {
         updateStatus(connection, friendshipId, "REMOVED");
     }
 
-    public Optional<Friendship> findFriendshipById(
-            Connection connection,
-            long friendshipId
-    ) throws SQLException {
+    public Optional<Friendship> findFriendshipById(Connection connection, long friendshipId) throws SQLException {
         String sql = """
                 SELECT f.id,
                        f.requested_by,
@@ -234,12 +213,7 @@ public class FriendsRepository {
         }
     }
 
-    public List<Friendship> findRequests(
-            long actorId,
-            String direction,
-            long afterId,
-            int limit
-    ) throws SQLException {
+    public List<Friendship> findRequests(long actorId, String direction, long afterId, int limit) throws SQLException {
         String sql = """
                 SELECT f.id,
                        f.requested_by,
@@ -309,16 +283,62 @@ public class FriendsRepository {
         return requests;
     }
 
-    public List<Friend> findFriends(
-            long actorId,
-            long afterId,
-            int limit
-    ) throws SQLException {
+    public long countFriends(long actorId) throws SQLException {
+        String sql = """
+                SELECT COUNT(*)
+                FROM friendships
+                WHERE (user_low_id = ? OR user_high_id = ?)
+                    AND status = 'ACCEPTED'
+                """;
+
+        try (var connection = Database.openConnection();
+             var query = connection.prepareStatement(sql)) {
+            query.setLong(1, actorId);
+            query.setLong(2, actorId);
+
+            try (var rows = query.executeQuery()) {
+                rows.next();
+                return rows.getLong(1);
+            }
+        }
+    }
+
+    public long countRequests(long actorId, String direction) throws SQLException {
+        String sql = """
+                SELECT COUNT(*)
+                FROM friendships
+                WHERE (user_low_id = ? OR user_high_id = ?)
+                    AND (
+                        (? = 'outgoing' AND requested_by = ?)
+                        OR
+                        (? = 'incoming' AND requested_by <> ?)
+                    )
+                    AND status = 'PENDING'
+                """;
+
+        try (var connection = Database.openConnection();
+             var query = connection.prepareStatement(sql)) {
+            query.setLong(1, actorId);
+            query.setLong(2, actorId);
+            query.setString(3, direction);
+            query.setLong(4, actorId);
+            query.setString(5, direction);
+            query.setLong(6, actorId);
+
+            try (var rows = query.executeQuery()) {
+                rows.next();
+                return rows.getLong(1);
+            }
+        }
+    }
+
+    public List<Friend> findFriends(long actorId, long afterId, int limit, String usernameSearch) throws SQLException {
         String sql = """
                 SELECT f.id AS friendship_id,
                        u.id AS friend_id,
                        u.username,
-                       u.display_name
+                       u.display_name,
+                       u.birth_date
                 FROM friendships f
                 JOIN users u ON u.id = CASE
                     WHEN f.user_low_id = ? THEN f.user_high_id
@@ -327,6 +347,10 @@ public class FriendsRepository {
                 WHERE (f.user_low_id = ? OR f.user_high_id = ?)
                     AND f.status = 'ACCEPTED'
                     AND f.id > ?
+                    AND (
+                        LOWER(u.username) LIKE CONCAT(LOWER(?), '%')
+                        OR LOWER(u.display_name) LIKE CONCAT(LOWER(?), '%')
+                    )
                 ORDER BY f.id ASC
                 LIMIT ?
                 """;
@@ -339,14 +363,17 @@ public class FriendsRepository {
             query.setLong(2, actorId);
             query.setLong(3, actorId);
             query.setLong(4, afterId);
-            query.setInt(5, limit);
+            query.setString(5, usernameSearch);
+            query.setString(6, usernameSearch);
+            query.setInt(7, limit);
 
             try (var rows = query.executeQuery()) {
                 while (rows.next()) {
                     Friend.FriendUser friendUser = new Friend.FriendUser(
                             Long.toString(rows.getLong("friend_id")),
                             rows.getString("username"),
-                            rows.getString("display_name")
+                            rows.getString("display_name"),
+                            daysUntilBirthday(rows.getDate("birth_date"))
                     );
 
                     friends.add(new Friend(
@@ -358,5 +385,69 @@ public class FriendsRepository {
         }
 
         return friends;
+    }
+
+    static Integer daysUntilBirthday(java.sql.Date value) {
+        if (value == null) return null;
+        java.time.LocalDate birth = value.toLocalDate(), today = java.time.LocalDate.now();
+        java.time.LocalDate next = birth.withYear(today.getYear());
+        if (next.isBefore(today)) next = birth.withYear(today.getYear() + 1);
+        return Math.toIntExact(java.time.temporal.ChronoUnit.DAYS.between(today, next));
+    }
+
+    public List<UserSearchResult> searchUsers(long actorId, String search) throws SQLException {
+        String sql = """
+                SELECT u.id,
+                       u.username,
+                       u.display_name,
+                       CASE WHEN f.status = 'ACCEPTED' THEN u.birth_date ELSE NULL END AS birth_date,
+                       CASE
+                           WHEN f.status = 'ACCEPTED' THEN 'FRIENDS'
+                           WHEN f.status = 'PENDING' AND f.requested_by = ? THEN 'OUTGOING_PENDING'
+                           WHEN f.status = 'PENDING' AND f.requested_by <> ? THEN 'INCOMING_PENDING'
+                           ELSE 'NONE'
+                       END AS relationship_status
+                FROM users u
+                LEFT JOIN friendships f
+                    ON f.user_low_id = LEAST(?, u.id)
+                    AND f.user_high_id = GREATEST(?, u.id)
+                WHERE u.id <> ?
+                    AND (
+                        LOWER(u.username) LIKE CONCAT('%', LOWER(?), '%')
+                        OR LOWER(u.display_name) LIKE CONCAT('%', LOWER(?), '%')
+                    )
+                ORDER BY u.username ASC
+                """;
+
+        List<UserSearchResult> users = new ArrayList<>();
+
+        try (var connection = Database.openConnection();
+             var query = connection.prepareStatement(sql)) {
+            query.setLong(1, actorId);
+            query.setLong(2, actorId);
+            query.setLong(3, actorId);
+            query.setLong(4, actorId);
+            query.setLong(5, actorId);
+            query.setString(6, search);
+            query.setString(7, search);
+
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    Friend.FriendUser user = new Friend.FriendUser(
+                            Long.toString(rows.getLong("id")),
+                            rows.getString("username"),
+                            rows.getString("display_name"),
+                            daysUntilBirthday(rows.getDate("birth_date"))
+                    );
+
+                    users.add(new UserSearchResult(
+                            user,
+                            rows.getString("relationship_status")
+                    ));
+                }
+            }
+        }
+
+        return users;
     }
 }
