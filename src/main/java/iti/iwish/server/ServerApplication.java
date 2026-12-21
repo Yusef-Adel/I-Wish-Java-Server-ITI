@@ -23,6 +23,7 @@ import java.util.concurrent.Executors;
 import iti.iwish.server.features.catalog.CatalogController;
 import iti.iwish.server.features.catalog.CatalogRepository;
 import iti.iwish.server.features.catalog.CatalogService;
+import iti.iwish.server.features.contributions.ContributionsController;
 
 
 public class ServerApplication {
@@ -52,6 +53,7 @@ public class ServerApplication {
         new AccountsController(new AccountsService()).registerRoutes(router);
         new NotificationsController().registerRoutes(router);
         new GiftsController().registerRoutes(router);
+        new ContributionsController().registerRoutes(router);
         new FriendsController(new FriendsService()).registerRoutes(router);
         new CatalogController(new CatalogService(new CatalogRepository())).registerRoutes(router);
         new WishlistController().registerRoutes(router); 
