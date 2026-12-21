@@ -7,6 +7,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.sql.SQLException;
+import java.sql.Connection;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
@@ -25,11 +26,20 @@ public final class SessionService {
     }
 
     public static IssuedSession issue(long userId) throws SQLException {
+        return issueToken(userId, null);
+    }
+
+    public static IssuedSession issue(Connection connection, long userId) throws SQLException {
+        return issueToken(userId, connection);
+    }
+
+    private static IssuedSession issueToken(long userId, Connection connection) throws SQLException {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         Instant expiresAt = Instant.now().plus(Duration.ofHours(24));
-        SessionRepository.insert(hashToken(token), userId, expiresAt);
+        if (connection == null) SessionRepository.insert(hashToken(token), userId, expiresAt);
+        else SessionRepository.insert(connection, hashToken(token), userId, expiresAt);
         return new IssuedSession(token, expiresAt);
     }
 

@@ -1,6 +1,7 @@
 package iti.iwish.server.features.accounts;
 
 import iti.iwish.server.common.database.Database;
+import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -31,6 +32,16 @@ public class AccountsRepository {
     Optional<Credentials> credentials(String username) throws SQLException {
         try (var connection = Database.openConnection(); var query = connection.prepareStatement(
                 "SELECT id,username,email,display_name,password_hash FROM users WHERE username=?")) {
+            query.setString(1, username);
+            try (var rows = query.executeQuery()) {
+                return rows.next() ? Optional.of(new Credentials(account(rows), rows.getString("password_hash"))) : Optional.empty();
+            }
+        }
+    }
+
+    Optional<Credentials> credentials(Connection connection, String username) throws SQLException {
+        try (var query = connection.prepareStatement(
+                "SELECT id,username,email,display_name,password_hash FROM users WHERE username=? FOR UPDATE")) {
             query.setString(1, username);
             try (var rows = query.executeQuery()) {
                 return rows.next() ? Optional.of(new Credentials(account(rows), rows.getString("password_hash"))) : Optional.empty();

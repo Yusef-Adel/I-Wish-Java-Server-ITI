@@ -1,6 +1,7 @@
 package iti.iwish.server.common.auth;
 
 import iti.iwish.server.common.database.Database;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -10,7 +11,11 @@ final class SessionRepository {
     private SessionRepository() {}
 
     static void insert(byte[] tokenHash, long userId, Instant expiresAt) throws SQLException {
-        try (var connection = Database.openConnection(); var query = connection.prepareStatement(
+        try (var connection = Database.openConnection()) { insert(connection, tokenHash, userId, expiresAt); }
+    }
+
+    static void insert(Connection connection, byte[] tokenHash, long userId, Instant expiresAt) throws SQLException {
+        try (var query = connection.prepareStatement(
                 "INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,?,?)")) {
             query.setBytes(1, tokenHash); query.setLong(2, userId);
             query.setTimestamp(3, Timestamp.from(expiresAt)); query.executeUpdate();
