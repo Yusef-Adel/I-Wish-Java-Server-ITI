@@ -92,8 +92,11 @@ All require a session. A single canonical pair row prevents reverse duplicates a
 | GET `/api/friend-requests/{id}` | either participant only | 200 friendship |
 | PUT `/api/friend-requests/{id}` | `{"decision":"ACCEPT"}` or `"DECLINE"`; only recipient of pending request | 200 friendship |
 | DELETE `/api/friend-requests/{id}` | only sender, cancel pending request | 204; transition to REMOVED |
-| GET `/api/friends` | accepted relationships involving current user; pagination by friendship ID | 200 list of `{"id":"7","friend":{"id":"3","username":"omar","displayName":"Omar"}}` |
+| GET `/api/friends` | accepted relationships involving current user; pagination by friendship ID | 200 list of `{"id":"7","friend":{"id":"3","username":"omar","displayName":"Omar","daysUntilBirthday":12}}` |
 | DELETE `/api/friends/{friendUserId}` | either participant | 204; ACCEPTED → REMOVED, preserve history |
+| GET `/api/friends/search?search=...` | search users; birthday countdown is visible only for accepted friends | 200 users with `daysUntilBirthday` integer or null; never a birth date/year |
+
+Friend summaries include nullable `daysUntilBirthday` (0–366) for accepted friends, computed server-side from the date and current day. Search results for strangers, pending requests, and removed relationships return null. The full birth date and birth year are never included in Friends responses. A legacy NULL date returns null; Feb 29 follows `LocalDate.withYear` behavior in non-leap years.
 
 Friendship: `{"id":"7","requester":{"id":"2","username":"sara","displayName":"Sara"},"recipient":{"id":"3","username":"omar","displayName":"Omar"},"status":"PENDING"}`.
 
