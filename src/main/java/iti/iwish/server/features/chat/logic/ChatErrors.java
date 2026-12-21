@@ -19,6 +19,14 @@ public final class ChatErrors {
         return new ApiException(403, "FORBIDDEN", "You can only message accepted friends.");
     }
 
+    public static ApiException ownerExcluded() {
+        return new ApiException(403, "FORBIDDEN", "The wish owner can't join its secret chat.");
+    }
+
+    public static ApiException wishItemNotFound() {
+        return new ApiException(404, "NOT_FOUND", "Wish item not found.");
+    }
+
     public static ApiException conversationNotFound() {
         return new ApiException(404, "NOT_FOUND", "Conversation not found.");
     }

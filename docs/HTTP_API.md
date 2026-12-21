@@ -11,7 +11,7 @@ Authoritative for both independent repositories. Development source: **Dev** in 
 | Contract only, not registered | Friends, requests, own/friend wishlists | F02–F05 Rokaya |
 | Contract only, not registered | Catalog, contributions, completion and contributor notifications | F06–F08 Ramez |
 | Implemented in F01/F09 feature branch | Inbox/read state, recipient gift reveal and contributor MP4 upload/private download | F09 Youssef |
-| Implemented (direct chat) | Direct conversations, messages and persisted history; secret item conversations remain contract | F10/F12 Soliman (F11 pending) |
+| Implemented | Direct and secret item conversations, messages and persisted history | F10–F12 Soliman |
 
 An unimplemented route returns 404, not a fake success or an authentication response. F01/F09 are pending review in paired feature PRs; Dev gains them only after merge. F08 still creates completion/notification records; F09 reads those records and attaches videos. See [integration guide](F01_F09_INTEGRATION.md).
 
@@ -171,7 +171,7 @@ Gift reveal: `{"id":"9","wishItemId":"12","wishName":"Demo book","recipientId":"
 
 Video limits/formats are team assumptions. Implemented validation accepts nonfragmented, self-contained MP4 with H.264 video (maximum 4096 pixels per dimension), optional AAC audio, valid bounded sample/chunk tables and positive duration up to 60 seconds (metadata rounded up to whole seconds). Wrong Content-Type returns 415 UNSUPPORTED_MEDIA_TYPE; malformed/unsupported MP4 bytes return 400 INVALID_VIDEO; oversize returns 413. Container validation is not full decoder verification: playback also depends on JavaFX/platform codecs. F09 validates actual MP4 bytes and duration server-side (not just extension/MIME), uses generated storage names outside public/static roots, writes to temp then atomically installs file/DB metadata, cleans failed/orphan uploads, and enforces access on every read. Never accept filesystem paths/remote video URLs from clients. A second video upload → 409 VIDEO_ALREADY_SET; no overwriting in v1. Media metadata is stored in MySQL, bytes in server-owned storage configured by IWISH_MEDIA_DIR (default data/media). Keep that directory private, persistent and backed up together with MySQL. Startup does not create gift/completion/notification records. No arbitrary media upload endpoint. The legacy download endpoint streams the complete authorized file. HTTP Range is outside the endpoint contract. Never put the bearer token in the media URL. Media handlers use a separate streaming size limit, not HttpRequests.jsonObject.
 
-## Chat and saved history (F10/F12 direct chat implemented; F11 secret chat contract only)
+## Chat and saved history (F10–F12 implemented)
 
 HTTP polling for the demo; no WebSocket server required. Every endpoint requires a session and performs current authorization on every read/write (including conversation listings and message history).
 
@@ -185,7 +185,9 @@ HTTP polling for the demo; no WebSocket server required. Every endpoint requires
 | GET `/api/conversations/{id}/messages/{messageId}` | same authorization | 200 message |
 | POST `/api/conversations/{id}/messages` | `{"clientMessageId":"<UUID>","body":"Shall we get this one?"}` | 201 message; Location `/api/conversations/15/messages/19` |
 
-Direct-chat implementation decisions (F10/F12, `features/chat`): a caller who is not a member of a conversation gets 404 NOT_FOUND on every conversation/message route, so private conversations are not revealed; a member whose direct friendship is no longer ACCEPTED gets 403 FORBIDDEN, and the history stays saved for re-friending. `POST /api/conversations/direct` answers 403 for anyone who is not a current accepted friend (pending, declined, removed or unknown user alike) and 400 for the caller's own ID. `GET /api/conversations` lists only DIRECT conversations whose friendship is currently ACCEPTED until F11 adds SECRET entries. Message bodies may contain line breaks and tabs but no other control characters. Opening and sending are race-safe: concurrent opens return one conversation (one 201, the rest 200) and concurrent identical sends return one message.
+Secret chat (F11, `features/chat`): unknown/removed item or deleted list 404, the owner 403, not an accepted friend of the owner 403. The first eligible friend creates the item's conversation (201); later friends join it (200). GET `/api/conversations` lists both kinds.
+
+Direct-chat implementation decisions (F10/F12, `features/chat`): a caller who is not a member of a conversation gets 404 NOT_FOUND on every conversation/message route, so private conversations are not revealed; a member whose direct friendship is no longer ACCEPTED gets 403 FORBIDDEN, and the history stays saved for re-friending. `POST /api/conversations/direct` answers 403 for anyone who is not a current accepted friend (pending, declined, removed or unknown user alike) and 400 for the caller's own ID. `GET /api/conversations` lists DIRECT conversations whose friendship is currently ACCEPTED. Message bodies may contain line breaks and tabs but no other control characters. Opening and sending are race-safe: concurrent opens return one conversation (one 201, the rest 200) and concurrent identical sends return one message.
 
 Conversation: direct `{"id":"15","kind":"DIRECT","friend":{"id":"3","username":"omar","displayName":"Omar"}}`; secret `{"id":"16","kind":"SECRET","wishItemId":"12"}`. Secret chat is unique per **wish item**, never a friend-wide group. Direct pair is canonical min/max user IDs. Creation of conversation and initial memberships is atomic.
 
