@@ -1,5 +1,12 @@
 # I Wish Java Server ITI
 
+Team Members : 
+
+Youssef Adel 
+Soliman Ragab
+Rokaya Elshafei
+Ramez George
+
 Java HTTP server and MySQL setup for Youssef, Rokaya, Ramez, and Soliman. Companion JavaFX client: [https://github.com/Yusef-Adel/I-Wish-Java-Client-ITI](https://github.com/Yusef-Adel/I-Wish-Java-Client-ITI).
 
 ## App walkthrough
