@@ -373,7 +373,7 @@ public class FriendsRepository {
                             Long.toString(rows.getLong("friend_id")),
                             rows.getString("username"),
                             rows.getString("display_name"),
-                            rows.getString("birth_date")
+                            daysUntilBirthday(rows.getDate("birth_date"))
                     );
 
                     friends.add(new Friend(
@@ -387,12 +387,20 @@ public class FriendsRepository {
         return friends;
     }
 
+    static Integer daysUntilBirthday(java.sql.Date value) {
+        if (value == null) return null;
+        java.time.LocalDate birth = value.toLocalDate(), today = java.time.LocalDate.now();
+        java.time.LocalDate next = birth.withYear(today.getYear());
+        if (next.isBefore(today)) next = birth.withYear(today.getYear() + 1);
+        return Math.toIntExact(java.time.temporal.ChronoUnit.DAYS.between(today, next));
+    }
+
     public List<UserSearchResult> searchUsers(long actorId, String search) throws SQLException {
         String sql = """
                 SELECT u.id,
                        u.username,
                        u.display_name,
-                       u.birth_date,
+                       CASE WHEN f.status = 'ACCEPTED' THEN u.birth_date ELSE NULL END AS birth_date,
                        CASE
                            WHEN f.status = 'ACCEPTED' THEN 'FRIENDS'
                            WHEN f.status = 'PENDING' AND f.requested_by = ? THEN 'OUTGOING_PENDING'
@@ -429,7 +437,7 @@ public class FriendsRepository {
                             Long.toString(rows.getLong("id")),
                             rows.getString("username"),
                             rows.getString("display_name"),
-                            rows.getString("birth_date")
+                            daysUntilBirthday(rows.getDate("birth_date"))
                     );
 
                     users.add(new UserSearchResult(

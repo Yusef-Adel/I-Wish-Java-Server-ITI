@@ -60,7 +60,7 @@ Public:
 
 | Method and route | Request | Success |
 | --- | --- | --- |
-| POST `/api/accounts` | `{"username":"sara","email":"sara@example.test","displayName":"Sara","password":"a-long-demo-password"}` | 201 user; Location `/api/me` |
+| POST `/api/accounts` | `{"username":"sara","email":"sara@example.test","displayName":"Sara","password":"a-long-demo-password","birthDate":"2000-02-29"}` | 201 user; Location `/api/me` |
 | POST `/api/sessions` | `{"username":"sara","password":"a-long-demo-password"}` | 201 session below; Location `/api/session` |
 
 Protected:
@@ -71,7 +71,7 @@ Protected:
 | DELETE `/api/session` | none | 204; revoke current token |
 | GET `/api/users?username=sara` | exact normalized username; no list pagination | 200 `{"items":[{"id":"2","username":"sara","displayName":"Sara"}]}` or empty items; never email/hash/session |
 
-User response: `{"id":"2","username":"sara","email":"sara@example.test","displayName":"Sara"}`. Email is returned only for the current user/registration. Password: 8–128 code points, reject larger UTF-8 payloads through the global limit. F01 stores a versioned, salted adaptive hash, e.g. PBKDF2WithHmacSHA256 (600,000 iterations, random 16-byte salt, 32-byte hash); compare using constant-time equality. Never store plaintext or reversible passwords. Invalid login always returns the same 401 message. Rate-limit login before exposing beyond the demo LAN.
+User response: `{"id":"2","username":"sara","email":"sara@example.test","displayName":"Sara"}`. Email is returned only for the current user/registration. Registration requires a `birthDate` string in exact `YYYY-MM-DD` format, a valid calendar date from 1900-01-01 through today; the date is stored in `users.birth_date` after migration 002, but remains absent from registration, login, current-user and directory responses. Existing accounts may have a NULL date and can still log in. Password: 8–128 code points, reject larger UTF-8 payloads through the global limit. F01 stores a versioned, salted adaptive hash, e.g. PBKDF2WithHmacSHA256 (600,000 iterations, random 16-byte salt, 32-byte hash); compare using constant-time equality. Never store plaintext or reversible passwords. Invalid login always returns the same 401 message. Rate-limit login before exposing beyond the demo LAN.
 
 ```json
 {"token":"<43-character base64url opaque token>","expiresAt":"2026-12-08T19:00:00Z","user":{"id":"2","username":"sara","email":"sara@example.test","displayName":"Sara"}}
@@ -92,8 +92,11 @@ All require a session. A single canonical pair row prevents reverse duplicates a
 | GET `/api/friend-requests/{id}` | either participant only | 200 friendship |
 | PUT `/api/friend-requests/{id}` | `{"decision":"ACCEPT"}` or `"DECLINE"`; only recipient of pending request | 200 friendship |
 | DELETE `/api/friend-requests/{id}` | only sender, cancel pending request | 204; transition to REMOVED |
-| GET `/api/friends` | accepted relationships involving current user; pagination by friendship ID | 200 list of `{"id":"7","friend":{"id":"3","username":"omar","displayName":"Omar"}}` |
+| GET `/api/friends` | accepted relationships involving current user; pagination by friendship ID | 200 list of `{"id":"7","friend":{"id":"3","username":"omar","displayName":"Omar","daysUntilBirthday":12}}` |
 | DELETE `/api/friends/{friendUserId}` | either participant | 204; ACCEPTED → REMOVED, preserve history |
+| GET `/api/friends/search?search=...` | search users; birthday countdown is visible only for accepted friends | 200 users with `daysUntilBirthday` integer or null; never a birth date/year |
+
+Friend summaries include nullable `daysUntilBirthday` (0–366) for accepted friends, computed server-side from the date and current day. Search results for strangers, pending requests, and removed relationships return null. The full birth date and birth year are never included in Friends responses. A legacy NULL date returns null; Feb 29 follows `LocalDate.withYear` behavior in non-leap years.
 
 Friendship: `{"id":"7","requester":{"id":"2","username":"sara","displayName":"Sara"},"recipient":{"id":"3","username":"omar","displayName":"Omar"},"status":"PENDING"}`.
 

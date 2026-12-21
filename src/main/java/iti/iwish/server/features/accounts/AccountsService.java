@@ -17,10 +17,11 @@ public class AccountsService {
         @Override public String toString() { return "LoginResult[redacted]"; }
     }
 
-    public Account register(String username, String email, String displayName, String password) throws SQLException {
+    public Account register(String username, String email, String displayName, String password, String birthDate) throws SQLException {
         username = username(username); email = email(email); displayName = displayName(displayName); password(password);
+        java.time.LocalDate date = birthDate(birthDate);
         String hash = PasswordHasher.hash(password);
-        try { return repository.create(username, email, displayName, hash); }
+        try { return repository.create(username, email, displayName, hash, date); }
         catch (SQLException error) {
             if (error.getErrorCode() != 1062) throw error;
             if (repository.findByUsername(username).isPresent()) throw new ApiException(409, "USERNAME_TAKEN", "This username is already in use.");
@@ -72,6 +73,21 @@ public class AccountsService {
     private static void password(String value) {
         int length = value.codePointCount(0, value.length());
         if (length < 8 || length > 128) throw invalid("password must contain 8–128 characters.");
+    }
+
+    static java.time.LocalDate birthDate(String value) {
+        try {
+            if (value == null || !value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+                throw new java.time.DateTimeException("Invalid date format");
+            }
+            java.time.LocalDate date = java.time.LocalDate.parse(value);
+            if (date.isBefore(java.time.LocalDate.of(1900, 1, 1)) || date.isAfter(java.time.LocalDate.now())) {
+                throw new java.time.DateTimeException("Outside accepted range");
+            }
+            return date;
+        } catch (java.time.DateTimeException invalid) {
+            throw invalid("birthDate must be a valid date from 1900-01-01 through today (YYYY-MM-DD).");
+        }
     }
 
     private static ApiException invalidLogin() { return new ApiException(401, "UNAUTHENTICATED", "Username or password is incorrect."); }

@@ -29,8 +29,8 @@ public final class AccountsController {
 
     private void register(HttpExchange exchange) throws IOException, SQLException {
         HttpRequests.noQuery(exchange);
-        JsonObject body = body(exchange, Set.of("username", "email", "displayName", "password"));
-        Account user = service.register(string(body,"username"),string(body,"email"),string(body,"displayName"),string(body,"password"));
+        JsonObject body = body(exchange, Set.of("username", "email", "displayName", "password", "birthDate"));
+        Account user = service.register(string(body,"username"),string(body,"email"),string(body,"displayName"),string(body,"password"),string(body,"birthDate"));
         exchange.getResponseHeaders().set("Location", "/api/me");
         HttpResponses.send(exchange, 201, user);
     }

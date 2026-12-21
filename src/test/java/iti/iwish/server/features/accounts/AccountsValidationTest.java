@@ -5,6 +5,7 @@ import iti.iwish.server.common.http.Router;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.*;
+import java.time.LocalDate;
 import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -28,7 +29,7 @@ class AccountsValidationTest {
                 "{\"username\":\"valid_user\",\"password\":\"long-password-123\",\"userId\":\"1\"}"}) {
             assertEquals(400, post("/api/sessions", json).statusCode(), json);
         }
-        assertEquals(400, post("/api/accounts", "{\"username\":\"valid_user\",\"email\":\"bad email\",\"displayName\":\"Name\",\"password\":\"long-password-123\"}").statusCode());
+        assertEquals(400, post("/api/accounts", "{\"username\":\"valid_user\",\"email\":\"bad email\",\"displayName\":\"Name\",\"password\":\"long-password-123\",\"birthDate\":\"2000-02-29\"}").statusCode());
         assertEquals(400, post("/api/sessions?extra=1", "{}").statusCode());
         var invalidLogin=post("/api/sessions", "{\"username\":\"invalid space\",\"password\":\"short\"}");
         assertEquals(401,invalidLogin.statusCode());
@@ -37,15 +38,30 @@ class AccountsValidationTest {
     @Test void registrationAcceptsEightCodePointsAndRejectsSeven() throws Exception {
         var service = new AccountsService(new AccountsRepository() {
             @Override
-            public Account create(String username, String email, String displayName, String passwordHash) {
+            public Account create(String username, String email, String displayName, String passwordHash, LocalDate birthDate) {
                 assertTrue(passwordHash.startsWith("pbkdf2-sha256$"));
+                assertEquals(LocalDate.of(2000, 2, 29), birthDate);
                 return new Account("1", username, email, displayName);
             }
         });
 
         assertThrows(iti.iwish.server.common.http.ApiException.class,
-                () -> service.register("valid_user", "user@example.test", "Name", "123456😀"));
-        assertEquals("1", service.register("valid_user", "user@example.test", "Name", "1234567😀").id());
+                () -> service.register("valid_user", "user@example.test", "Name", "123456😀", "2000-02-29"));
+        assertEquals("1", service.register("valid_user", "user@example.test", "Name", "1234567😀", "2000-02-29").id());
+    }
+
+    @Test void signupRequiresValidStringBirthDateBeforeDatabaseAccess() throws Exception {
+        String prefix = "{\"username\":\"valid_user\",\"email\":\"user@example.test\",\"displayName\":\"Name\",\"password\":\"long-password-123\"";
+        for (String suffix : new String[]{"}", ",\"birthDate\":null}", ",\"birthDate\":42}",
+                ",\"birthDate\":\"1900-02-29\"}", ",\"birthDate\":\"1899-12-31\"}",
+                ",\"birthDate\":\"" + LocalDate.now().plusDays(1) + "\"}"}) {
+            var response = post("/api/accounts", prefix + suffix);
+            assertEquals(400, response.statusCode(), suffix);
+            assertTrue(response.body().contains("VALIDATION_ERROR"), suffix);
+        }
+        assertEquals(LocalDate.of(2000, 2, 29), AccountsService.birthDate("2000-02-29"));
+        assertEquals(LocalDate.of(1900, 1, 1), AccountsService.birthDate("1900-01-01"));
+        assertEquals(LocalDate.now(), AccountsService.birthDate(LocalDate.now().toString()));
     }
     @Test void rejectsMissingMalformedAndRepeatedBearerHeadersWithoutDatabaseAccess() throws Exception {
         for (String header : new String[]{"", "Bearer short", "Basic abc", "Bearer "+"x".repeat(44)}) {
