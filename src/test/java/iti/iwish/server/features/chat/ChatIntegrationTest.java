@@ -249,7 +249,7 @@ class ChatIntegrationTest {
     }
 
     private long user(Connection db, String username, String displayName) throws SQLException {
-        try (var query = db.prepareStatement("INSERT INTO users(username,email,display_name,password_hash) VALUES (?,?,?,?)",
+        try (var query = db.prepareStatement("INSERT INTO users(username,email,display_name,password_hash,birth_date) VALUES (?,?,?,?,'2000-02-29')",
                 Statement.RETURN_GENERATED_KEYS)) {
             query.setString(1, username);
             query.setString(2, username + "@example.test");

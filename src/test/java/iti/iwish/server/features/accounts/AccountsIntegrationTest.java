@@ -9,6 +9,7 @@ import iti.iwish.server.common.http.Router;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.*;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
@@ -49,10 +50,11 @@ class AccountsIntegrationTest {
         var account=json(registered);long id=Long.parseLong(account.get("id").getAsString());
         assertEquals(username,account.get("username").getAsString());assertEquals(username+"@example.test",account.get("email").getAsString());
         assertEquals("سارة",account.get("displayName").getAsString());assertFalse(registered.body().contains("password"));
-        try(var db=Database.openConnection();var query=db.prepareStatement("SELECT password_hash,(SELECT COUNT(*) FROM wishlists WHERE owner_id=users.id) AS lists FROM users WHERE id=?")) {
+        assertFalse(registered.body().contains("birthDate"));assertFalse(registered.body().contains("birth_date"));
+        try(var db=Database.openConnection();var query=db.prepareStatement("SELECT password_hash,birth_date,(SELECT COUNT(*) FROM wishlists WHERE owner_id=users.id) AS lists FROM users WHERE id=?")) {
             query.setLong(1,id);try(var rows=query.executeQuery()){
                 assertTrue(rows.next());assertTrue(rows.getString(1).startsWith("pbkdf2-sha256$600000$"));
-                assertNotEquals(PASSWORD,rows.getString(1));assertEquals(0,rows.getInt(2));
+                assertNotEquals(PASSWORD,rows.getString(1));assertEquals(LocalDate.of(2000,2,29),rows.getDate(2).toLocalDate());assertEquals(0,rows.getInt(3));
             }
         }
         var login=login(username.toUpperCase(Locale.ROOT),PASSWORD);assertEquals(201,login.statusCode(),login.body());
@@ -63,10 +65,25 @@ class AccountsIntegrationTest {
             }
         }
         var me=request("GET","/api/me",null,token);assertEquals(200,me.statusCode());assertEquals(username,json(me).get("username").getAsString());
+        assertFalse(me.body().contains("birthDate"));assertFalse(login.body().contains("birthDate"));
         var directory=request("GET","/api/users?username="+username,null,token);assertEquals(200,directory.statusCode());
-        assertEquals(1,json(directory).getAsJsonArray("items").size());assertFalse(directory.body().contains("email"));assertFalse(directory.body().contains("password"));
+        assertEquals(1,json(directory).getAsJsonArray("items").size());assertFalse(directory.body().contains("email"));assertFalse(directory.body().contains("password"));assertFalse(directory.body().contains("birthDate"));
         var logout=request("DELETE","/api/session",null,token);assertEquals(204,logout.statusCode());assertEquals("",logout.body());
         assertEquals(401,request("GET","/api/me",null,token).statusCode());
+    }
+
+    @Test void legacyNullBirthDateCanStillLoginAndReadProtectedAccount() throws Exception {
+        var registered=register(username,username+"@example.test");
+        assertEquals(201,registered.statusCode(),registered.body());
+        long id=Long.parseLong(json(registered).get("id").getAsString());
+        try(var db=Database.openConnection();var query=db.prepareStatement("UPDATE users SET birth_date=NULL WHERE id=?")) {
+            query.setLong(1,id);assertEquals(1,query.executeUpdate());
+        }
+        var login=login(username,PASSWORD);assertEquals(201,login.statusCode(),login.body());
+        String token=json(login).get("token").getAsString();
+        var me=request("GET","/api/me",null,token);assertEquals(200,me.statusCode(),me.body());
+        assertEquals(username,json(me).get("username").getAsString());
+        assertFalse(me.body().contains("birthDate"));
     }
 
     @Test void duplicateRacesHaveOneAccountAndLoginErrorsAreGeneric() throws Exception {
@@ -98,7 +115,7 @@ class AccountsIntegrationTest {
     }
 
     private HttpResponse<String> register(String name,String email) throws Exception {
-        var body=new JsonObject();body.addProperty("username",name);body.addProperty("email",email);body.addProperty("displayName","  سارة  ");body.addProperty("password",PASSWORD);
+        var body=new JsonObject();body.addProperty("username",name);body.addProperty("email",email);body.addProperty("displayName","  سارة  ");body.addProperty("password",PASSWORD);body.addProperty("birthDate","2000-02-29");
         var response=request("POST","/api/accounts",body.toString(),null);
         if(response.statusCode()==201)users.add(Long.parseLong(json(response).get("id").getAsString()));return response;
     }

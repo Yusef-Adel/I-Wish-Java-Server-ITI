@@ -80,7 +80,7 @@ class GiftsIntegrationTest {
     private Fixture fixture()throws SQLException {
         return Database.transaction(db->{
             long[] users=new long[4];String unique=UUID.randomUUID().toString().replace("-","").substring(0,16);
-            for(int i=0;i<4;i++)users[i]=insert(db,"INSERT INTO users(username,email,display_name,password_hash) VALUES (?,?,?,'NOT_A_USABLE_LOGIN_HASH')","gf"+i+unique,"gf"+i+unique+"@example.test","Fictional Friend "+i);
+            for(int i=0;i<4;i++)users[i]=insert(db,"INSERT INTO users(username,email,display_name,password_hash,birth_date) VALUES (?,?,?,'NOT_A_USABLE_LOGIN_HASH','2000-02-29')","gf"+i+unique,"gf"+i+unique+"@example.test","Fictional Friend "+i);
             long list=insert(db,"INSERT INTO wishlists(owner_id) VALUES (?)",users[0]),catalog=insert(db,"INSERT INTO catalog_items(name,price) VALUES ('Fictional gift video test',10.00)");
             long[] wishes=new long[2],gifts=new long[2],notices=new long[2],requests=new long[4];
             for(int i=0;i<2;i++) {
