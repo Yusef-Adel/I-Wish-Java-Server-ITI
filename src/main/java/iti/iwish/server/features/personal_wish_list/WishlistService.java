@@ -33,6 +33,33 @@ public class WishlistService {
         return Database.transaction(c -> activeList(c, user));
     }
 
+    public WishList getFriendList(long actor, long friendUserId) throws SQLException {
+        return Database.transaction(c -> {
+            requireAcceptedFriend(c, actor, friendUserId);
+            return repository.findList(c, friendUserId).filter(l -> l.status().equals("ACTIVE"))
+                    .orElseThrow(() -> new ApiException(404, "NOT_FOUND", "Your friend does not have an active wish list yet."));
+        });
+    }
+
+    public ItemsPage listFriendItems(long actor, long friendUserId, long afterId, int limit) throws SQLException {
+        return Database.transaction(c -> {
+            requireAcceptedFriend(c, actor, friendUserId);
+            WishList list = repository.findList(c, friendUserId).orElse(null);
+            if (list == null || !list.status().equals("ACTIVE")) return new ItemsPage(List.of(), null);
+
+            List<WishItem> items = repository.findActiveItems(c, list.id(), afterId, limit + 1);
+            if (items.size() <= limit) return new ItemsPage(items, null);
+            List<WishItem> page = items.subList(0, limit);
+            return new ItemsPage(page, String.valueOf(page.getLast().id()));
+        });
+    }
+
+    private void requireAcceptedFriend(Connection c, long actor, long friendUserId) throws SQLException {
+        if (actor == friendUserId || !repository.hasAcceptedFriendship(c, actor, friendUserId)) {
+            throw new ApiException(403, "FORBIDDEN", "You can only view the wish list of an accepted friend.");
+        }
+    }
+
     public WishList createList(long user, String title) throws SQLException {
         String cleanTitle = clean(title, 1, 100, "title");
         return Database.transaction(c -> {
