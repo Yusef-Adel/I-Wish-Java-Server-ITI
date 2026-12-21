@@ -12,6 +12,7 @@ Authoritative for both independent repositories. Development source: **Dev** in 
 | Contract only, not registered | Catalog, contributions, completion and contributor notifications | F06–F08 Ramez |
 | Implemented in F01/F09 feature branch | Inbox/read state, recipient gift reveal and contributor MP4 upload/private download | F09 Youssef |
 | Implemented | Direct and secret item conversations, messages, persisted history and Seen | F10–F12 Soliman |
+| Proposed in profile feature branch | Owner profile settings, private photo and password change | Account settings |
 | Implemented in home dashboard feature branch | Authenticated home summary and private search | Home dashboard |
 
 ### Home dashboard
@@ -46,8 +47,8 @@ Default origin `http://localhost:9000`; LAN demo binds `IWISH_HTTP_HOST=0.0.0.0`
 | --- | --- |
 | 400 | INVALID_JSON, INVALID_ID, VALIDATION_ERROR, INVALID_QUERY, INVALID_VIDEO |
 | 401 | UNAUTHENTICATED: missing, invalid, expired or revoked bearer; include `WWW-Authenticate: Bearer` |
-| 403 | FORBIDDEN: authenticated user cannot perform action |
-| 404 | NOT_FOUND; also conceal another user's private conversation/media/notification |
+| 403 | FORBIDDEN: authenticated user cannot perform action; INVALID_CURRENT_PASSWORD |
+| 404 | NOT_FOUND, NO_PROFILE_PHOTO; also conceal another user's private conversation/media/notification |
 | 405 | METHOD_NOT_ALLOWED with Allow listing registered methods |
 | 409 | USERNAME_TAKEN, EMAIL_TAKEN, REQUEST_CONFLICT, ALREADY_FRIENDS, WISH_LOCKED, OVERFUNDED, IDEMPOTENCY_CONFLICT, VIDEO_ALREADY_SET |
 | 413 | PAYLOAD_TOO_LARGE |
@@ -89,6 +90,21 @@ User response: `{"id":"2","username":"sara","email":"sara@example.test","display
 Generate 32 random bytes with SecureRandom, encode base64url without padding, persist only SHA-256(token) in sessions.token_hash; expire after 24 hours. This is an opaque session, not JWT. F01 implements `common/auth/SessionService.requireUser(exchange)` returning the DB user ID after expiry/revocation checks, throwing 401 otherwise. This static helper is present and throws SQLException for the central sanitized database error boundary. Every protected feature must call it; never accept `userId`, `ownerId`, `senderId` or `contributorId` from the caller as its identity.
 
 All subsequent protected requests carry `Authorization: Bearer <token>`. Keep the token in client memory tied to the exact server origin; clear it on logout, origin change or 401. ApiClient takes it explicitly and never caches it. Do not put it in URLs, logs, source or preferences. A token from one origin must not be forwarded to another. For tests, create real hashed sessions through controlled fixtures or the registration/login endpoints; never merge a production bypass or an X-User-Id convention.
+
+## Owner profile settings (proposed migration 005)
+
+All routes require a bearer token and accept no query string. The server derives the owner from the session; no route accepts a user ID. Email and username are immutable. Birth date and photo are private to the owner.
+
+| Method and route | Request | Success |
+| --- | --- | --- |
+| GET `/api/me/profile` | none | 200 profile |
+| PUT `/api/me/profile` | exactly `{"displayName":"Sara","phone":null,"birthDate":"2000-02-29"}` | 200 updated profile |
+| GET `/api/me/profile/photo` | none | 200 `{"contentType":"image/jpeg","data":"<base64>"}`; absent → 404 NO_PROFILE_PHOTO |
+| PUT `/api/me/profile/photo` | exactly `{"contentType":"image/jpeg","data":"<base64>"}`; PNG also allowed | 204 |
+| DELETE `/api/me/profile/photo` | none | 204, including when absent |
+| POST `/api/me/profile/password` | exactly `{"currentPassword":"...","newPassword":"..."}` | 204 and every session revoked; wrong current → 403 INVALID_CURRENT_PASSWORD |
+
+Profile: `{"id":"3","username":"sara","email":"sara@example.test","displayName":"Sara","phone":null,"birthDate":null,"hasPhoto":false,"wishCount":0,"friendCount":0,"giftsChippedInCount":0}`. Wish count includes nonremoved items on an active wishlist; friend count includes accepted friendships; gift count includes distinct wish items ever contributed to. Phone trims outer whitespace and blank becomes null; it accepts 7–15 digits and `+() -` separators within 32 characters. Display name trims outer whitespace and accepts 1–80 Unicode code points with no controls. Birth date must be a valid ISO date from 1900-01-01 through today; a legacy null may remain null, but a date cannot be cleared after set. Password length is 8–128 code points. Photo JSON fits the global 65,536-byte limit; decoded photo is at most 45,000 bytes, actual format must match declared JPEG/PNG, dimensions are 1–512 each, and metadata is stripped by re-encoding before storage. Login and password change serialize on the user row; password change revokes all sessions atomically.
 
 ## Friendships and requests (F02/F03, contract only)
 

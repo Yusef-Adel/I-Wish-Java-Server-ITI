@@ -1,6 +1,7 @@
 package iti.iwish.server.features.accounts;
 
 import iti.iwish.server.common.auth.SessionService;
+import iti.iwish.server.common.database.Database;
 import iti.iwish.server.common.http.ApiException;
 import java.sql.SQLException;
 import java.util.Locale;
@@ -36,11 +37,15 @@ public class AccountsService {
             PasswordHasher.matches(password, DUMMY_HASH);
             throw invalidLogin();
         }
-        Optional<AccountsRepository.Credentials> stored = repository.credentials(username);
-        boolean correct = PasswordHasher.matches(password, stored.map(AccountsRepository.Credentials::passwordHash).orElse(DUMMY_HASH));
-        if (stored.isEmpty() || !correct) throw invalidLogin();
-        Account account = stored.orElseThrow().user();
-        return new LoginResult(account, SessionService.issue(Long.parseLong(account.id())));
+        String normalized = username;
+        String secret = password;
+        return Database.transaction(connection -> {
+            Optional<AccountsRepository.Credentials> stored = repository.credentials(connection, normalized);
+            boolean correct = PasswordHasher.matches(secret, stored.map(AccountsRepository.Credentials::passwordHash).orElse(DUMMY_HASH));
+            if (stored.isEmpty() || !correct) throw invalidLogin();
+            Account account = stored.orElseThrow().user();
+            return new LoginResult(account, SessionService.issue(connection, Long.parseLong(account.id())));
+        });
     }
 
     public Account currentUser(long userId) throws SQLException {
