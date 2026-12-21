@@ -87,7 +87,7 @@ class DatabaseIntegrationTest {
     }
     private static long user(Connection db) throws SQLException {
         String suffix=UUID.randomUUID().toString().replace("-", "").substring(0,20);
-        try (var q=db.prepareStatement("INSERT INTO users(username,email,display_name,password_hash) VALUES (?,?,?,?)",Statement.RETURN_GENERATED_KEYS)) {
+        try (var q=db.prepareStatement("INSERT INTO users(username,email,display_name,password_hash,birth_date) VALUES (?,?,?,?,'2000-02-29')",Statement.RETURN_GENERATED_KEYS)) {
             q.setString(1,"test_"+suffix); q.setString(2,suffix+"@example.test");
             q.setString(3,"Fictional test"); q.setString(4,"NOT_A_USABLE_LOGIN_HASH"); q.executeUpdate();
             try (var keys=q.getGeneratedKeys()) { keys.next(); return keys.getLong(1); }

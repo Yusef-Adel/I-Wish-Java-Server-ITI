@@ -56,6 +56,7 @@ public class ServerApplication {
         new CatalogController(new CatalogService(new CatalogRepository())).registerRoutes(router);
         new WishlistController().registerRoutes(router); 
         new ProfileController().registerRoutes(router);
+        new iti.iwish.server.features.home.HomeController().registerRoutes(router);
         new ChatController().registerRoutes(router);
         server.createContext("/", router);
         return server;

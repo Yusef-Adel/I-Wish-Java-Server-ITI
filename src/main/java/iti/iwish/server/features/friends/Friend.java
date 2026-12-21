@@ -8,7 +8,7 @@ public record Friend(
             String id,
             String username,
             String displayName,
-            String birthDate
+            Integer daysUntilBirthday
     ) {
         public FriendUser(String id, String username, String displayName) {
             this(id, username, displayName, null);

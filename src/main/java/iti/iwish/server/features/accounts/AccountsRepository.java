@@ -12,13 +12,14 @@ public class AccountsRepository {
         @Override public String toString() { return "Credentials[redacted]"; }
     }
 
-    public Account create(String username, String email, String displayName, String passwordHash) throws SQLException {
+    public Account create(String username, String email, String displayName, String passwordHash, java.time.LocalDate birthDate) throws SQLException {
         return Database.transaction(connection -> {
             long id;
             try (var query = connection.prepareStatement(
-                    "INSERT INTO users(username,email,display_name,password_hash) VALUES (?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
+                    "INSERT INTO users(username,email,display_name,password_hash,birth_date) VALUES (?,?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
                 query.setString(1, username); query.setString(2, email);
                 query.setString(3, displayName); query.setString(4, passwordHash);
+                query.setDate(5, java.sql.Date.valueOf(birthDate));
                 query.executeUpdate();
                 try (var keys = query.getGeneratedKeys()) {
                     if (!keys.next()) throw new SQLException("Missing generated account ID");

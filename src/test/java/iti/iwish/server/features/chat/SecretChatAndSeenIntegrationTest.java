@@ -252,8 +252,8 @@ class SecretChatAndSeenIntegrationTest {
     }
 
     private long user(Connection db, String username, String displayName) throws SQLException {
-        long id = insert(db, "INSERT INTO users(username,email,display_name,password_hash) VALUES ('"
-                + username + "','" + username + "@example.test','" + displayName + "','NOT_A_USABLE_LOGIN_HASH')");
+        long id = insert(db, "INSERT INTO users(username,email,display_name,password_hash,birth_date) VALUES ('"
+                + username + "','" + username + "@example.test','" + displayName + "','NOT_A_USABLE_LOGIN_HASH','2000-02-29')");
         users.add(id);
         return id;
     }

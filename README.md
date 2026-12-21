@@ -24,6 +24,21 @@ For clients on other machines on a trusted local network:
 
 Enter `http://SERVER_LAN_IP:9000` in those clients and allow the port through the host firewall if needed. Set `-Diwish.http.port=9001` for another port. Environment equivalents are `IWISH_HTTP_HOST` and `IWISH_HTTP_PORT`.
 
+## Desktop server console
+
+On a machine with a desktop session, build and open the server console from this repository:
+
+```bash
+./mvnw package
+java -cp target/iwish-server-0.1.0-SNAPSHOT.jar iti.iwish.server.features.serverconsole.ServerConsoleApp
+```
+
+Use `mvnw.cmd package` on Windows. Keep `target/lib/` beside the JAR and build on the desktop OS to obtain matching JavaFX libraries. The headless commands above remain available.
+
+The console starts with its listener stopped. Choose a local bind address and port, then select **Start server**. The defaults come from the same HTTP environment variables and JVM properties as the headless server. Use `127.0.0.1` for local testing. For a trusted LAN demo, bind to `0.0.0.0` and use the server machine's LAN address in other clients.
+
+**Refresh status** checks HTTP and MySQL readiness through `/api/health` and `/api/ready`. Load the database environment described below before launching the console. **Stop server** and closing the window stop only the HTTP listener created by the console. If the port is already in use, stop the other server process or select a different port.
+
 ## Build and verify
 
 ```bash

@@ -13,6 +13,15 @@ Authoritative for both independent repositories. Development source: **Dev** in 
 | Implemented in F01/F09 feature branch | Inbox/read state, recipient gift reveal and contributor MP4 upload/private download | F09 Youssef |
 | Implemented | Direct and secret item conversations, messages, persisted history and Seen | F10–F12 Soliman |
 | Proposed in profile feature branch | Owner profile settings, private photo and password change | Account settings |
+| Implemented in home dashboard feature branch | Authenticated home summary and private search | Home dashboard |
+
+### Home dashboard
+
+`GET /api/me/home` requires a bearer session. Optional `q` is one URL-encoded, trimmed string of at most 80 Unicode code points; duplicate or unknown parameters and malformed encoding return 400. Blank or absent `q` returns no search results. Other methods return 405.
+
+Response: `{"displayName":"Sara","wishCount":2,"upcomingBirthdayCount":1,"giftsInProgressCount":1,"birthdays":[{"id":"3","displayName":"Omar","daysUntil":5}],"giftsInProgress":[{"wishItemId":"7","name":"Camera","recipientId":"3","recipientName":"Omar","imageUrl":null,"fundedAmount":"25.00","targetAmount":"100.00","currency":"EGP"}],"recentActivity":[{"kind":"GIFT_RECEIVED","text":"Your gift is ready","createdAt":"2026-12-21T12:00:00Z","giftId":"9"}],"searchResults":[{"kind":"FRIEND","id":"3","label":"Omar","detail":"omar"}]}`.
+
+`wishCount` counts non-removed entries on the actor's active wishlist. `upcomingBirthdayCount` counts accepted friends with birthdays in the next 30 days inclusive; the response reveals only `daysUntil`, observing February 29 on February 28 in non-leap years. `giftsInProgressCount` counts distinct active friend wishes with a contribution from the actor and a currently accepted friendship. Each count is computed independently of its list limit. Birthday and gift lists contain at most 100 entries; use their counts to detect truncation. Birthday order is days until birthday then numeric user ID. Gift order is the actor's latest contribution time then wish ID, descending. The gift total includes all contributions but reveals no contributor identities. Recent activity has at most 10 rows: the actor's notifications, accepted friendship events, outgoing contributions and incoming direct messages from currently accepted friends. It excludes other contributors' activity and all secret chat. Search returns at most 20 own nonremoved catalog wishes and accepted friends by case-insensitive literal substring of name or username. The result `kind` is `WISH` or `FRIEND`; `detail` is wishlist title or friend username.
 
 An unimplemented route returns 404, not a fake success or an authentication response. F01/F09 are pending review in paired feature PRs; Dev gains them only after merge. F08 still creates completion/notification records; F09 reads those records and attaches videos. See [integration guide](F01_F09_INTEGRATION.md).
 
@@ -61,7 +70,7 @@ Public:
 
 | Method and route | Request | Success |
 | --- | --- | --- |
-| POST `/api/accounts` | `{"username":"sara","email":"sara@example.test","displayName":"Sara","password":"a-long-demo-password"}` | 201 user; Location `/api/me` |
+| POST `/api/accounts` | `{"username":"sara","email":"sara@example.test","displayName":"Sara","password":"a-long-demo-password","birthDate":"2000-02-29"}` | 201 user; Location `/api/me` |
 | POST `/api/sessions` | `{"username":"sara","password":"a-long-demo-password"}` | 201 session below; Location `/api/session` |
 
 Protected:
@@ -72,7 +81,7 @@ Protected:
 | DELETE `/api/session` | none | 204; revoke current token |
 | GET `/api/users?username=sara` | exact normalized username; no list pagination | 200 `{"items":[{"id":"2","username":"sara","displayName":"Sara"}]}` or empty items; never email/hash/session |
 
-User response: `{"id":"2","username":"sara","email":"sara@example.test","displayName":"Sara"}`. Email is returned only for the current user/registration. Password: 8–128 code points, reject larger UTF-8 payloads through the global limit. F01 stores a versioned, salted adaptive hash, e.g. PBKDF2WithHmacSHA256 (600,000 iterations, random 16-byte salt, 32-byte hash); compare using constant-time equality. Never store plaintext or reversible passwords. Invalid login always returns the same 401 message. Rate-limit login before exposing beyond the demo LAN.
+User response: `{"id":"2","username":"sara","email":"sara@example.test","displayName":"Sara"}`. Email is returned only for the current user/registration. Registration requires a `birthDate` string in exact `YYYY-MM-DD` format, a valid calendar date from 1900-01-01 through today; the date is stored in `users.birth_date` after migration 002, but remains absent from registration, login, current-user and directory responses. Existing accounts may have a NULL date and can still log in. Password: 8–128 code points, reject larger UTF-8 payloads through the global limit. F01 stores a versioned, salted adaptive hash, e.g. PBKDF2WithHmacSHA256 (600,000 iterations, random 16-byte salt, 32-byte hash); compare using constant-time equality. Never store plaintext or reversible passwords. Invalid login always returns the same 401 message. Rate-limit login before exposing beyond the demo LAN.
 
 ```json
 {"token":"<43-character base64url opaque token>","expiresAt":"2026-12-08T19:00:00Z","user":{"id":"2","username":"sara","email":"sara@example.test","displayName":"Sara"}}
@@ -108,8 +117,11 @@ All require a session. A single canonical pair row prevents reverse duplicates a
 | GET `/api/friend-requests/{id}` | either participant only | 200 friendship |
 | PUT `/api/friend-requests/{id}` | `{"decision":"ACCEPT"}` or `"DECLINE"`; only recipient of pending request | 200 friendship |
 | DELETE `/api/friend-requests/{id}` | only sender, cancel pending request | 204; transition to REMOVED |
-| GET `/api/friends` | accepted relationships involving current user; pagination by friendship ID | 200 list of `{"id":"7","friend":{"id":"3","username":"omar","displayName":"Omar"}}` |
+| GET `/api/friends` | accepted relationships involving current user; pagination by friendship ID | 200 list of `{"id":"7","friend":{"id":"3","username":"omar","displayName":"Omar","daysUntilBirthday":12}}` |
 | DELETE `/api/friends/{friendUserId}` | either participant | 204; ACCEPTED → REMOVED, preserve history |
+| GET `/api/friends/search?search=...` | search users; birthday countdown is visible only for accepted friends | 200 users with `daysUntilBirthday` integer or null; never a birth date/year |
+
+Friend summaries include nullable `daysUntilBirthday` (0–366) for accepted friends, computed server-side from the date and current day. Search results for strangers, pending requests, and removed relationships return null. The full birth date and birth year are never included in Friends responses. A legacy NULL date returns null; Feb 29 follows `LocalDate.withYear` behavior in non-leap years.
 
 Friendship: `{"id":"7","requester":{"id":"2","username":"sara","displayName":"Sara"},"recipient":{"id":"3","username":"omar","displayName":"Omar"},"status":"PENDING"}`.
 
