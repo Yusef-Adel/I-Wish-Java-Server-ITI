@@ -153,6 +153,33 @@ public class WishlistRepository {
         return items;
     }
 
+    public List<WishItem> findActiveItems(Connection connection, long listId, long afterId, int limit) throws SQLException {
+        String sql = ITEM_SELECT + " WHERE w.wishlist_id = ? AND w.status = 'ACTIVE' AND w.id > ? ORDER BY w.id LIMIT ?";
+        List<WishItem> items = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, listId);
+            statement.setLong(2, afterId);
+            statement.setInt(3, limit);
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) items.add(mapItem(rows));
+            }
+        }
+        return items;
+    }
+
+    public boolean hasAcceptedFriendship(Connection connection, long userA, long userB) throws SQLException {
+        long low = Math.min(userA, userB);
+        long high = Math.max(userA, userB);
+        String sql = "SELECT 1 FROM friendships WHERE user_low_id = ? AND user_high_id = ? AND status = 'ACCEPTED'";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, low);
+            statement.setLong(2, high);
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next();
+            }
+        }
+    }
+
     public void updateItem(Connection connection, long itemId, String note, int priority) throws SQLException {
         String sql = "UPDATE wish_items SET note = ?, priority = ? WHERE id = ?";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {

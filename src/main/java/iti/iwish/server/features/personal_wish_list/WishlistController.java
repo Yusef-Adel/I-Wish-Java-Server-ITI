@@ -37,7 +37,28 @@ public class WishlistController {
                 .add("GET", "/api/me/wishlist/items", this::listItems)
                 .add("POST", "/api/me/wishlist/items", this::addItem)
                 .add("PUT", "/api/me/wishlist/items/{id}", this::updateItem)
-                .add("DELETE", "/api/me/wishlist/items/{id}", this::removeItem);
+                .add("DELETE", "/api/me/wishlist/items/{id}", this::removeItem)
+                .add("GET", "/api/friends/{friendUserId}/wishlist", this::getFriendList)
+                .add("GET", "/api/friends/{friendUserId}/wishlist/items", this::listFriendItems);
+    }
+
+    private void getFriendList(HttpExchange exchange) throws IOException, SQLException {
+        long actor = SessionService.requireUser(exchange);
+        HttpRequests.noQuery(exchange);
+        long friendUserId = Router.id(exchange, 3);
+        HttpResponses.send(exchange, 200, listJson(service.getFriendList(actor, friendUserId)));
+    }
+
+    private void listFriendItems(HttpExchange exchange) throws IOException, SQLException {
+        long actor = SessionService.requireUser(exchange);
+        long friendUserId = Router.id(exchange, 3);
+        Map<String, String> query = parseQuery(exchange);
+        WishlistService.ItemsPage page = service.listFriendItems(actor, friendUserId, afterId(query), limit(query));
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("items", page.items().stream().map(WishlistController::itemJson).toList());
+        response.put("nextAfterId", page.nextAfterId());
+        HttpResponses.send(exchange, 200, response);
     }
 
     // ---------- Wish list ----------
