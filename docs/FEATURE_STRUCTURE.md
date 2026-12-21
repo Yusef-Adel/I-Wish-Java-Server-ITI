@@ -32,10 +32,22 @@ The health feature illustrates controller/service separation and has no database
 
 ## Shared code and ownership
 
-- Client common code: HTTP configuration, shared navigation when added, and global styles.
+- Client common code: HTTP configuration, shared navigation and memory-only session identity, and global styles.
 - Server common code: database connections and HTTP response helpers.
 - Each feature owns its HTTP operations, models, and SQL rather than duplicating shared connection setup.
 - Corresponding client/server models are separate classes; agree their wire fields through the server's `docs/HTTP_API.md`. Neither repository depends on the other's Maven project.
 - Existing F01-F14 ownership still applies. A feature owner changes both repositories as needed and links both PRs to the Trello task.
 
-This structure uses standard Java/JavaFX and Java HTTP; it does not add NestJS or another framework. The final product colors/components/wireframes remain a separate design task.
+This structure uses standard Java/JavaFX and Java HTTP; it does not add NestJS or another framework. The client UI_DESIGN_SYSTEM.md documents the shared JavaFX baseline; full domain screens remain assigned feature work.
+
+## F13 integration rules
+
+Start from latest Dev; feature PRs target Dev, with main promotion handled separately. Keep feature classes directly in their feature package. Change the authoritative server `docs/HTTP_API.md` before changing wire fields. Its implementation table distinguishes F01/F09 handlers from remaining contracts.
+
+Server: register method/path templates on the shared `Router` in ServerApplication. Use `HttpRequests.jsonObject`, validate fields/types/permissions in your feature, and respond with `HttpResponses.send/error`. Throw ApiException for safe displayable feature errors. SQL failures become sanitized 503; unexpected exceptions become 500. Dynamic IDs use Router.id; do not parse caller identity from resource IDs. Call the implemented common/auth/SessionService.requireUser(exchange) on every protected endpoint; never merge an auth bypass. Use Database.transaction for multi-step SQL and pass its connection through repositories. Read database/README.md for the mandatory lock order and service-only invariants.
+
+Client: use the application-owned ApiClient asynchronously; feature APIs map status/errors and JSON to feature data. Pass bearer tokens explicitly, scoped to server origin, and preserve idempotency keys across uncertain contribution retries. Do not log tokens or passwords. The contract represents IDs/money as strings; use BigDecimal for money. Build each repository independently.
+
+## F01/F09 integration
+
+The F01/F09 feature branch adds accounts, notifications and gift screens plus the reusable session and navigation boundary. Read the [server integration guide](https://github.com/Yusef-Adel/I-Wish-Java-Server-ITI/blob/feature/f01-f09-youssef/docs/F01_F09_INTEGRATION.md) in the matching branch. These changes reach Dev only after review and merge. Keep feature controllers/services/repositories/APIs directly in their feature package; add navigation in ClientApplication and HTTP registration in ServerApplication. No schema migration is required by F01/F09.

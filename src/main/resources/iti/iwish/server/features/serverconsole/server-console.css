@@ -1,0 +1,65 @@
+.root, .scroll-pane, .scroll-pane > .viewport {
+    -fx-background-color: #fff8f2;
+    -fx-font-size: 14px;
+    -fx-focus-color: #6337dc;
+    -fx-faint-focus-color: #e7deff;
+}
+.label {
+    -fx-text-fill: #2b1b3d;
+}
+.console-title {
+    -fx-font-size: 30px;
+    -fx-font-weight: bold;
+}
+.section-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+.muted, .message {
+    -fx-text-fill: #513f64;
+}
+.message.error {
+    -fx-text-fill: #9e293a;
+}
+.console {
+    -fx-background-color: white;
+    -fx-background-radius: 16px;
+    -fx-border-color: #e7deff;
+    -fx-border-radius: 16px;
+    -fx-padding: 20px;
+}
+.field-label, .status-value {
+    -fx-font-weight: bold;
+}
+.text-field {
+    -fx-pref-height: 38px;
+}
+.button {
+    -fx-padding: 8px 14px;
+    -fx-background-radius: 8px;
+    -fx-background-color: #e7deff;
+    -fx-text-fill: #2b1b3d;
+    -fx-font-weight: bold;
+}
+.button.primary {
+    -fx-background-color: #6337dc;
+    -fx-text-fill: white;
+}
+.button:hover {
+    -fx-background-color: #d9caff;
+}
+.button.primary:hover {
+    -fx-background-color: #5128be;
+}
+.button:focused {
+    -fx-border-color: #6337dc;
+    -fx-border-width: 2px;
+    -fx-border-radius: 8px;
+    -fx-border-insets: -3px;
+}
+.text-area {
+    -fx-font-family: monospace;
+    -fx-font-size: 13px;
+    -fx-text-fill: #2b1b3d;
+    -fx-control-inner-background: #fbf7ff;
+}

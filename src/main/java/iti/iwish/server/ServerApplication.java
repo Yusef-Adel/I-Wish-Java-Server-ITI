@@ -1,14 +1,30 @@
 package iti.iwish.server;
 
 import com.sun.net.httpserver.HttpServer;
-import iti.iwish.server.common.http.HttpResponses;
+import iti.iwish.server.common.http.Router;
+import iti.iwish.server.features.accounts.AccountsController;
+import iti.iwish.server.features.accounts.AccountsService;
+import iti.iwish.server.features.chat.ui.ChatController;
+import iti.iwish.server.features.gifts.GiftsController;
+import iti.iwish.server.features.notifications.NotificationsController;
+import iti.iwish.server.features.health.ReadinessController;
 import iti.iwish.server.features.health.HealthController;
 import iti.iwish.server.features.health.HealthService;
+import iti.iwish.server.features.friends.FriendsController;
+import iti.iwish.server.features.friends.FriendsService;
+import iti.iwish.server.features.personal_wish_list.WishlistController;
+import iti.iwish.server.features.profile.ProfileController;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
+import iti.iwish.server.features.catalog.CatalogController;
+import iti.iwish.server.features.catalog.CatalogRepository;
+import iti.iwish.server.features.catalog.CatalogService;
+import iti.iwish.server.features.contributions.ContributionsController;
+
 
 public class ServerApplication {
     public static void main(String[] args) throws Exception {
@@ -31,9 +47,20 @@ public class ServerApplication {
     public static HttpServer createServer(InetSocketAddress address) throws IOException {
         HttpServer server = HttpServer.create(address, 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
-        server.createContext("/api/health", new HealthController(new HealthService()));
-        server.createContext("/", exchange ->
-                HttpResponses.sendJson(exchange, 404, "{\"error\":\"Not found\"}"));
+        Router router = new Router()
+                .add("GET", "/api/health", new HealthController(new HealthService())::handle)
+                .add("GET", "/api/ready", new ReadinessController()::handle);
+        new AccountsController(new AccountsService()).registerRoutes(router);
+        new NotificationsController().registerRoutes(router);
+        new GiftsController().registerRoutes(router);
+        new ContributionsController().registerRoutes(router);
+        new FriendsController(new FriendsService()).registerRoutes(router);
+        new CatalogController(new CatalogService(new CatalogRepository())).registerRoutes(router);
+        new WishlistController().registerRoutes(router); 
+        new ProfileController().registerRoutes(router);
+        new iti.iwish.server.features.home.HomeController().registerRoutes(router);
+        new ChatController().registerRoutes(router);
+        server.createContext("/", router);
         return server;
     }
 
