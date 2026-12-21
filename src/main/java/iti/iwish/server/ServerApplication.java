@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer;
 import iti.iwish.server.common.http.Router;
 import iti.iwish.server.features.accounts.AccountsController;
 import iti.iwish.server.features.accounts.AccountsService;
+import iti.iwish.server.features.chat.ui.ChatController;
 import iti.iwish.server.features.gifts.GiftsController;
 import iti.iwish.server.features.notifications.NotificationsController;
 import iti.iwish.server.features.health.ReadinessController;
@@ -53,6 +54,7 @@ public class ServerApplication {
         new FriendsController(new FriendsService()).registerRoutes(router);
         new CatalogController(new CatalogService(new CatalogRepository())).registerRoutes(router);
         new WishlistController().registerRoutes(router); 
+        new ChatController().registerRoutes(router);
         server.createContext("/", router);
         return server;
     }
