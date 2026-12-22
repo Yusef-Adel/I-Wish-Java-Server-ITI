@@ -34,8 +34,14 @@ public class MessageRepository {
                 ChatRows::toMessage, conversationId, senderId, clientMessageId);
     }
 
+    /**
+     * Saves a message. Clients poll with "messages after the last ID I have", so within one conversation IDs
+     * must become visible in order. The conversation row is locked first: the next sender gets its ID only
+     * after this transaction commits, and a poll can never skip a message that was still being saved.
+     */
     public long insert(Connection db, long conversationId, long senderId, String clientMessageId, String body)
             throws SQLException {
+        Sql.findOne(db, "SELECT id FROM conversations WHERE id=? FOR UPDATE", row -> row.getLong("id"), conversationId);
         return Sql.insert(db,
                 "INSERT INTO messages(conversation_id, sender_id, client_message_id, body) VALUES (?, ?, ?, ?)",
                 conversationId, senderId, clientMessageId, body);
