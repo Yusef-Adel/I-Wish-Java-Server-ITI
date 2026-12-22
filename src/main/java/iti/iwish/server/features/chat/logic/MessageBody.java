@@ -1,6 +1,6 @@
 package iti.iwish.server.features.chat.logic;
 
-/** Rules for a message's text: plain text, 1-2000 characters, line breaks and tabs allowed. */
+/** Rules for a message's text: plain text, 1-2000 characters, something visible, line breaks and tabs allowed. */
 public final class MessageBody {
 
     public static final int MAX_LENGTH = 2000;
@@ -12,6 +12,7 @@ public final class MessageBody {
         String body = text.strip();
         requireValidLength(body);
         requireNoControlCharacters(body);
+        requireSomethingVisible(body);
         return body;
     }
 
@@ -27,6 +28,18 @@ public final class MessageBody {
         if (body.codePoints().anyMatch(MessageBody::isForbiddenControl)) {
             throw ChatErrors.invalid("body can't contain control characters.");
         }
+    }
+
+    /** Only non-breaking spaces or zero-width characters would show as an empty bubble. */
+    private static void requireSomethingVisible(String body) {
+        if (body.codePoints().allMatch(MessageBody::isInvisible)) {
+            throw ChatErrors.invalid("body must contain visible text.");
+        }
+    }
+
+    private static boolean isInvisible(int character) {
+        return Character.isWhitespace(character) || Character.isSpaceChar(character)
+                || Character.getType(character) == Character.FORMAT;
     }
 
     private static boolean isForbiddenControl(int character) {
